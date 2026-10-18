@@ -1,5 +1,5 @@
 from pathlib import Path
-from state_dataclasses import PokerState, TargetAction, ActionRecord
+from state_dataclasses import PokerState, TargetAction, ActionRecord, GameState
 import json
 
 def parse_action(raw_action: str) -> dict:
