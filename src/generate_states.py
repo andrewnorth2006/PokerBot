@@ -2,6 +2,35 @@ from pathlib import Path
 from state_dataclasses import PokerState, TargetAction, ActionRecord, GameState
 import json
 
+
+def generate_state(hand: dict) -> list[PokerState]:
+    states = []
+
+    game_state = GameState.from_hand(hand)
+
+    decision_index = 0
+
+    for raw_action in hand["actions"]:
+
+        action = parse_action(raw_action)
+
+        if is_training_decision(game_state, action):
+
+            poker_state = create_poker_state(
+                hand=hand,
+                game_state=game_state,
+                action=action,
+                decision_index=decision_index
+            )
+
+            states.append(poker_state)
+
+            decision_index += 1
+
+        game_state.apply_action(action)
+
+    return states
+
 def parse_action(raw_action: str) -> dict:
     a = {
         "type": str,
@@ -35,9 +64,12 @@ def parse_action(raw_action: str) -> dict:
     return a
 
 
-def is_training_player(hand: dict, player: int) -> bool:
+def is_training_decision(hand: dict, player: int) -> bool:
     """
     Return True if this player's decision should become
     a training example.
     """
+    pass
+
+def create_poker_state(hand: dict, game_state: GameState, action: dict, decision_index: int) -> PokerState:
     pass

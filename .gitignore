@@ -1,0 +1,4 @@
+src/jdctest/
+__pycache__/
+*.pyc
+.DS_Store

@@ -97,7 +97,7 @@ class GameState:
     def from_hand(cls, hand: dict):
 
         stacks = hand["starting_stacks"].copy()
-        blinds = hand["blinds"].copy()
+        blinds = hand["blinds_or_straddles"].copy()
         antes = hand["antes"].copy()
 
         bets = blinds.copy()
