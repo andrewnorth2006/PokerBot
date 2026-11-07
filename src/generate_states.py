@@ -3,7 +3,7 @@ from state_dataclasses import PokerState, TargetAction, ActionRecord, GameState
 import json
 
 
-def generate_state(hand: dict) -> list[PokerState]:
+def generate_states(hand: dict) -> list[PokerState]:
     states = []
 
     game_state = GameState.from_hand(hand)
@@ -13,8 +13,8 @@ def generate_state(hand: dict) -> list[PokerState]:
     for raw_action in hand["actions"]:
 
         action = parse_action(raw_action)
-
-        if is_training_decision(game_state, action):
+        
+        if _is_training_decision(game_state, action):
 
             poker_state = create_poker_state(
                 hand=hand,
@@ -63,13 +63,88 @@ def parse_action(raw_action: str) -> dict:
 
     return a
 
+"""
+    Return True if this decision should become
+    a training example.
+"""
+def _is_training_decision(game_state: GameState, action: dict) -> bool:
+    action_type = action['type']
+    action_player = action['player']
+    #if its a deal action, not a training decision
+    if action_type == 'd':
+        return False
+    #if this player's hole cards aren't revealed, don't use it as a training example
+    if action_player not in game_state.hole_cards:
+        return False
+    return True
 
-def is_training_decision(hand: dict, player: int) -> bool:
+def is_training_player(hand: dict, player: int) -> bool:
     """
     Return True if this player's decision should become
     a training example.
     """
     pass
 
+
+def _get_legal_actions(game_state: GameState, player: int) -> list[str]:
+    legal_actions = ['cc']
+    if game_state.to_call(player= player) > 0:
+        legal_actions.append('f')
+    if game_state.stacks[player] > game_state.to_call(player= player):
+        legal_actions.append('cbr')
+    return legal_actions
+
+def _derive_offset_from_position(game_state: GameState, hand: dict,  player: int) -> str:
+    num_players = len(hand['blinds_or_straddles'])
+    button =  num_players - 1
+    offset = (player - button) % num_players
+    return offset
+
+def _derive_player_position(game_state: GameState, hand: dict,  player: int) -> str:
+    num_players = len(hand['blinds_or_straddles'])
+    offset = _derive_offset_from_position(game_state= game_state, hand= hand, player= player)
+    if num_players == 2:
+        if offset == 0:
+            return 'BTN/SB'
+        elif offset == 1:
+            return 'BB'
+    else:
+        k = f"+ {offset - 3}" if offset > 3 else ""
+        match offset:
+            case 0:
+                return 'BTN'
+            case 1: 
+                return 'SB'
+            case 2:
+                return 'BB'
+            case _:
+                return f'UTG {k}'
+            
+                
+
 def create_poker_state(hand: dict, game_state: GameState, action: dict, decision_index: int) -> PokerState:
-    pass
+    ta = TargetAction(action = action['action'], amount = action['amount'])
+    action_player = action['player']
+    
+    ps = PokerState(
+        decision_index = decision_index,
+        player = action_player,
+        position = _derive_player_position(game_state= game_state, hand= hand, player= action_player),
+        offset_from_button = _derive_offset_from_position(game_state= game_state, hand= hand, player= action_player),
+        hole_cards = game_state.hole_cards.copy(),
+        
+        board = game_state.board.copy(),
+        street = game_state.street,
+        
+        stacks = game_state.stacks.copy(),
+        pot = game_state.pot,
+        bets = game_state.bets.copy(),
+        to_call = game_state.to_call(player= action_player),
+        
+        active_players = game_state.active_players.copy(),
+        action_history = game_state.action_history.copy(),
+        legal_actions = _get_legal_actions(game_state= game_state, player= action_player),
+        
+        target = ta
+    )
+    return ps

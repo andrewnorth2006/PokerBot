@@ -26,11 +26,12 @@ class PokerState:
     # Snapshot immediately before one player acts. Per-player arrays should use
     # the same seat ordering so stacks, bets, and status refer to the same players.
     # Source hand details and the decision's index within that hand.
-    metadata: dict[str, Any]
     decision_index: int
 
     # Acting player identifier and table position (for example, button or blind).
     player: int
+    #Int and String representation of position
+    offset_from_button: int
     position: str
 
     # The acting player's private cards, shared board cards, and betting street
@@ -60,6 +61,8 @@ class PokerState:
 
     # Observed action used as the training label; None when no label is attached.
     target: TargetAction | None = None
+    #Metadata on the hand
+    metadata: dict[str, Any] = None
 
 @dataclass
 class GameState:
