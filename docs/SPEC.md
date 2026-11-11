@@ -1,6 +1,6 @@
 # PokerBot: Behavioral Human Modeling Spec
 
-Status: DRAFT for team review. Written against branch `max` at commit 6250b34, then updated after the baseline cleanup commits (hygiene, parser key rename, `main.py`) and a check of `origin/main` (PR #6, `generate_states.py`).
+Status: DRAFT for team review. Written against branch `max` at commit 6250b34, then updated after the baseline cleanup commits (hygiene, parser key rename, `main.py`), the merge of `origin/main` (PR #6, `generate_states.py`) and the hole-card leak fix.
 Replaces the scope in the README (CFR, Deep CFR, simulator, milestones M1 to M5).
 
 Reading time: about 15 minutes in full. Section 10 lists the decisions we need from you. Short on time: read sections 1, 2, the table in 8, and 10.
@@ -44,7 +44,7 @@ One rule to remember: a snapshot is taken **before** the action is applied, and 
 
 ## 3. What exists today (verified in code)
 
-I ran the current code on real PHH files to check the earlier research. Findings below are as of the original check; the **Status** column says what the baseline cleanup changed. "Fixed upstream" means fixed in `origin/main` (PR #6, Josh) but not yet merged into `max`.
+I ran the current code on real PHH files to check the earlier research. Findings below are as of the original check; the **Status** column says what has changed since.
 
 | # | Finding | Where | Status |
 |---|---|---|---|
@@ -52,13 +52,13 @@ I ran the current code on real PHH files to check the earlier research. Findings
 | 2 | PHH files are valid TOML. Python 3.11+ `tomllib.loads` parsed a Pluribus file, the Antonius file with comments, and a multi-hand `.phhs` file with no custom code. This replaces fragile line parsing. | checked locally | info |
 | 3 | Human data (HandHQ, ~21.6M hands in the dataset) is stored as **`.phhs` files holding many hands** (`[1]`, `[2]`, ...). The parser handles one hand per file. | `parse_hand` | open (WP1) |
 | 4 | HandHQ chip amounts are **floats** (`0.25`, `1.75`). `int(...)` fails on them. HandHQ has `winnings`, not `finishing_stacks`, plus `venue`, `time`, `seats`, `table`. Time values come back from TOML as `datetime.time`, which `save_hand` cannot write as JSON. | `parse_hand`, `save_hand` | open (WP1) |
-| 5 | The parser outputs the key `blinds`; `GameState.from_hand` and `_derive_*` read `blinds_or_straddles`. Running `generate_states` on a parsed Pluribus hand raises `KeyError: 'blinds_or_straddles'`. | `generate_states.py`, `state_dataclasses.py` | **fixed**: the parser now outputs `blinds_or_straddles`; `generate_states.py` upstream also accepts both spellings |
-| 6 | `parse_action("d db Kd7s2h")` returns only `['Kd','7s']` (loop uses `len(action_list)` instead of the card string length). `parse_action("p1 cc")` never sets the action (`==` instead of `=`). Defaults are Python types (`int`, `str`), not values, so a fold's `TargetAction.amount` becomes the class `int`. | `generate_states.py` | fixed upstream (`cards`, `cc`, defaults, `p10+`); not on `max` yet |
-| 7 | **Leak:** `create_poker_state` passes `game_state.hole_cards.copy()`, a dict of every player's cards, into `PokerState.hole_cards`, which is typed as the hero's `list[str]`. It must be only the acting player's two cards. | `generate_states.py` | **open, still present upstream** (`deepcopy` of the whole dict); WP3 |
-| 8 | Hidden cards appear as `'d dh p1 ????'`. Today that parses to cards `['??','??']` and would count as "known". Showdown reveals appear as `'p1 sm 7d6d'` (or `'p4 sm'` with no cards when mucked). Neither is handled. | `parse_action` | partly fixed upstream (`sm` cards parsed); `????` still counts as known; WP3 |
+| 5 | The parser outputs the key `blinds`; `GameState.from_hand` and `_derive_*` read `blinds_or_straddles`. Running `generate_states` on a parsed Pluribus hand raises `KeyError: 'blinds_or_straddles'`. | `generate_states.py`, `state_dataclasses.py` | **fixed**: the parser now outputs `blinds_or_straddles`; `generate_states.py` also accepts both spellings |
+| 6 | `parse_action("d db Kd7s2h")` returns only `['Kd','7s']` (loop uses `len(action_list)` instead of the card string length). `parse_action("p1 cc")` never sets the action (`==` instead of `=`). Defaults are Python types (`int`, `str`), not values, so a fold's `TargetAction.amount` becomes the class `int`. | `generate_states.py` | **fixed** (PR #6: `cards`, `cc`, defaults, `p10+`) |
+| 7 | **Leak:** `create_poker_state` passes `game_state.hole_cards.copy()`, a dict of every player's cards, into `PokerState.hole_cards`, which is typed as the hero's `list[str]`. It must be only the acting player's two cards. | `generate_states.py` | **fixed**: `create_poker_state` now stores only the acting player's two cards as a list; `GameState.hole_cards` stays the per-seat dict. A test for it is still WP3 |
+| 8 | Hidden cards appear as `'d dh p1 ????'`. Today that parses to cards `['??','??']` and would count as "known". Showdown reveals appear as `'p1 sm 7d6d'` (or `'p4 sm'` with no cards when mucked). Neither is handled. | `parse_action` | partly fixed (PR #6: `sm` cards parsed); `????` still counts as known; WP3 |
 | 9 | `ActionRecord` has no `street` field, but the encoder's `encode_history` raises if a record has no street. Any state with a non-empty history will fail to encode. | `state_dataclasses.py`, `state_to_numeric.py` | open (WP3 + WP4) |
-| 10 | `PokerState.metadata` defaults to `None` and `create_poker_state` never sets it, so `hand_id` is lost. The encoder needs `big_blind` as a separate argument that nothing supplies. | both | partly fixed upstream (`metadata` copied from the hand); `big_blind` still missing |
-| 11 | `is_training_player` is a stub (`pass`). No Pluribus handling exists. `validate_hand` is a stub. | both | partly: upstream `is_training_player` only checks that cards were dealt, no Pluribus filter; `validate_hand` still a stub |
+| 10 | `PokerState.metadata` defaults to `None` and `create_poker_state` never sets it, so `hand_id` is lost. The encoder needs `big_blind` as a separate argument that nothing supplies. | both | partly fixed (PR #6: `metadata` copied from the hand); `big_blind` still missing |
+| 11 | `is_training_player` is a stub (`pass`). No Pluribus handling exists. `validate_hand` is a stub. | both | partly: `is_training_player` only checks that cards were dealt, no Pluribus filter; `validate_hand` still a stub |
 | 12 | The encoder is mostly implemented (merged Nov 11), though its docstring still says unfinished. It encodes **544 features** with default settings. It has never been run on real `PokerState`s. | `src/encoder/` | open (WP4) |
 | 13 | `real_data/phh-dataset` is recorded as a **gitlink** (mode 160000, commit `e47fbd5`) but there is **no `.gitmodules` file**. `git submodule update --init` will fail with no URL. Upstream is `https://github.com/uoftcprg/phh-dataset`. The folder is empty locally. | repo root | **fixed**: `.gitmodules` added (shallow, pinned `e47fbd5`); see 10.7 for sparse checkout |
 | 14 | `.venv/` and `__pycache__/*.pyc` are tracked in git. `main.py` hardcodes `/home/anorth/.hermes/...`. There is no `tests/`, no `requirements.txt`. | repo root | **fixed**: `.venv` and `.pyc` untracked and ignored, `main.py` takes a path argument; still no `tests/` or `requirements.txt` (WP0) |
@@ -187,11 +187,11 @@ Open sizing question: `MAX_PLAYERS = 6` drops hands with 7 to 9 seats (HandHQ ha
 | Class | Meaning |
 |---|---|
 | 0 | fold |
-| 1 | check/call | open (WP1) |
-| 2 | raise, `r` <= 0.5 pot | info |
-| 3 | raise, 0.5 < `r` <= 1.0 pot | open (WP1) |
-| 4 | raise, `r` > 1.0 pot, not all-in | open (WP1) |
-| 5 | all-in (raise-to uses the whole stack) | **fixed**: the parser now outputs `blinds_or_straddles`; `generate_states.py` upstream also accepts both spellings |
+| 1 | check/call |
+| 2 | raise, `r` <= 0.5 pot |
+| 3 | raise, 0.5 < `r` <= 1.0 pot |
+| 4 | raise, `r` > 1.0 pot, not all-in |
+| 5 | all-in (raise-to uses the whole stack) |
 
 Buckets need a per-class legality rule (min-raise and stack limits). That needs the last raise size, which `GameState` does not track yet. Therefore v2 depends on 10.2 (min_bet) being resolved and is not in v1.
 

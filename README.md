@@ -41,7 +41,7 @@ The full dataset is large and may exceed a small disk quota. To fetch only one f
 python3 main.py [path/to/file.phh]
 ```
 
-The parser works on Pluribus-style `.phh` files only. It fails on other layouts (for example the double-quoted `antonius-blom-2009.phh`), on HandHQ `.phhs` multi-hand files, and on float chip amounts. `generate_states` still has open bugs, notably the hole-card leak (see [spec section 3](docs/SPEC.md#3-what-exists-today-verified-in-code)). Other `generate_states` fixes are on `origin/main` (PR #6). TODO: test commands once `tests/` exists (WP0, WP6).
+The parser works on Pluribus-style `.phh` files only. It fails on other layouts (for example the double-quoted `antonius-blom-2009.phh`), on HandHQ `.phhs` multi-hand files, and on float chip amounts. `generate_states` runs on parsed Pluribus hands and only exposes the acting player's hole cards, but it is still being tested and hardened (open items in [spec section 3](docs/SPEC.md#3-what-exists-today-verified-in-code)). TODO: test commands once `tests/` exists (WP0, WP6).
 
 ## Status
 
