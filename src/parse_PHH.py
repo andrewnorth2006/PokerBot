@@ -34,7 +34,9 @@ def parse_hand(raw_hand: str, file_path: str) -> dict:
 
     Returns:
         A dictionary containing metadata, player names, starting and finishing
-        stacks, raw action strings, board deals, and hole-card deals. Player
+        stacks, raw action strings, board deals, and hole-card deals. Blinds
+        and straddles are stored under "blinds_or_straddles", the PHH field
+        name that GameState.from_hand reads. Player
         names and stacks retain their source order. Each card deal remains
         a single string, even when it contains multiple cards.
 
@@ -65,7 +67,7 @@ def parse_hand(raw_hand: str, file_path: str) -> dict:
         "players": [],
         "starting_stacks": [],
         "actions": [],
-        "blinds": [],
+        "blinds_or_straddles": [],
         "board": [],
         "hole_cards": [],
         "finishing_stacks": [],
@@ -144,7 +146,7 @@ def parse_hand(raw_hand: str, file_path: str) -> dict:
     hand["players"] = players
     hand["starting_stacks"] = starting_stacks
     hand["actions"] = actions
-    hand["blinds"] = blinds
+    hand["blinds_or_straddles"] = blinds
     hand["board"] = board
     hand["hole_cards"] = hole_cards
     hand["finishing_stacks"] = finishing_stacks

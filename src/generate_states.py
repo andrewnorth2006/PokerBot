@@ -191,7 +191,8 @@ def create_poker_state(hand: dict, game_state: GameState, action: dict, decision
         player = action_player,
         position = _derive_player_position(game_state= game_state, hand= hand, player= action_player),
         offset_from_button = _derive_offset_from_position(game_state= game_state, hand= hand, player= action_player),
-        hole_cards = copy.deepcopy(game_state.hole_cards),
+        # Only the acting player's cards; never expose other seats' hole cards.
+        hole_cards = list(game_state.hole_cards[action_player]),
         
         board = game_state.board.copy(),
         street = game_state.street,

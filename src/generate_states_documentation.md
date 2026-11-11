@@ -94,7 +94,7 @@ hand = {
 
     "starting_stacks": [...],
 
-    "blinds": [...],
+    "blinds_or_straddles": [...],
     "antes": [...],
 
     "actions": [
