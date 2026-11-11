@@ -1,4 +1,23 @@
+# Local experiments
 src/jdctest/
+
+# Python
+.venv/
+venv/
+env/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Generated data (see docs/SPEC.md, section 4.6)
+/data/
+
+# OS and editor
 .DS_Store
+.idea/
+.vscode/
+*.swp
