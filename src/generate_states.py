@@ -1,11 +1,12 @@
-from pathlib import Path
-from state_dataclasses import PokerState, TargetAction, ActionRecord, GameState
-import json
+import copy
+
+from state_dataclasses import PokerState, TargetAction, GameState
 
 
 def generate_states(hand: dict) -> list[PokerState]:
     states = []
 
+    hand = _normalize_hand(hand)
     game_state = GameState.from_hand(hand)
 
     decision_index = 0
@@ -27,41 +28,80 @@ def generate_states(hand: dict) -> list[PokerState]:
 
             decision_index += 1
 
-        game_state.apply_action(action)
+        game_state.apply_action(_action_for_replay(hand, action))
 
     return states
 
+
+def _action_for_replay(hand: dict, action: dict) -> dict:
+    """Translate actions GameState does not model into equivalent bets.
+
+    A stud bring-in (``pb``) is a forced wager with the amount stored at the
+    hand level, so it is replayed as a bet. It is intentionally not treated as
+    a strategic training decision.
+    """
+    if action["action"] != "pb":
+        return action
+
+    return {
+        **action,
+        "action": "cbr",
+        "amount": hand.get("bring_in", 0),
+    }
+
+
+def _normalize_hand(hand: dict) -> dict:
+    """Return a hand dictionary with the keys GameState expects.
+
+    The PHH parser calls the blind list ``blinds`` while PHH files and the
+    GameState dataclass use ``blinds_or_straddles``. Accept either spelling so
+    parser output and raw PHH dictionaries can both be replayed. Stud hands
+    have no blinds at all; their antes and bring-in are handled separately.
+    """
+    normalized = dict(hand)
+
+    if "blinds_or_straddles" not in normalized:
+        if "blinds" in normalized:
+            normalized["blinds_or_straddles"] = normalized["blinds"]
+        else:
+            normalized["blinds_or_straddles"] = [0] * len(normalized["starting_stacks"])
+
+    if "antes" not in normalized:
+        normalized["antes"] = [0] * len(normalized["starting_stacks"])
+
+    return normalized
+
 def parse_action(raw_action: str) -> dict:
     a = {
-        "type": str,
-        "player": int,
-        "action": str,
-        "amount": int,
-        "cards": [str]
+        "type": None,
+        "player": None,
+        "action": None,
+        "amount": 0,
+        "cards": []
     }
 
     action_list = raw_action.split()
     if action_list[0] == "d":
         a["type"] = "d"
+        card_string = action_list[-1]
+        a["cards"] = [card_string[i:i+2] for i in range(0, len(card_string), 2)]
         if action_list[1] == "db": 
             a["action"] = "db"
-            a["cards"] = [action_list[-1][i:i+2] for i in range(0, len(action_list), 2)]
         else: 
             a["action"] = "dh"
-            a["player"] = int(action_list[2][-1]) - 1
-            a["cards"] = [action_list[-1][:2], action_list[-1][2:]]
+            a["player"] = int(action_list[2][1:]) - 1
     else:
         a["type"] = "p"
-        a["player"] = int(action_list[0][-1]) - 1
+        a["player"] = int(action_list[0][1:]) - 1
+        a["action"] = action_list[1]
         if action_list[1] == "cbr":
-            a["action"] = action_list[1]
             a["amount"] = int(action_list[2])
-        elif action_list[1] == "cc":
-            a["action"] == "cc"
-        elif action_list[1] == "f":
-            a["action"] = "f"
+        elif action_list[1] in ("sm", "sd") and len(action_list) > 2:
+            card_string = action_list[2]
+            a["cards"] = [card_string[i:i+2] for i in range(0, len(card_string), 2)]
 
     return a
+
 
 """
     Return True if this decision should become
@@ -70,20 +110,40 @@ def parse_action(raw_action: str) -> dict:
 def _is_training_decision(game_state: GameState, action: dict) -> bool:
     action_type = action['type']
     action_player = action['player']
-    #if its a deal action, not a training decision
-    if action_type == 'd':
+    # Deals and showdowns are not strategic player decisions.
+    if action_type != 'p':
         return False
-    #if this player's hole cards aren't revealed, don't use it as a training example
+    if action['action'] not in ('f', 'cc', 'cbr'):
+        return False
+    # If this player's hole cards aren't revealed, don't use it as a training
+    # example.
     if action_player not in game_state.hole_cards:
         return False
     return True
+
+
+# Documentation refers to the helper without the leading underscore; keep both
+# names available.
+is_training_decision = _is_training_decision
 
 def is_training_player(hand: dict, player: int) -> bool:
     """
     Return True if this player's decision should become
     a training example.
+
+    A player is trainable when their hole cards are revealed somewhere in the
+    hand. Actions from players whose cards were never dealt are still replayed,
+    but they do not produce training states.
     """
-    pass
+    for raw_action in hand.get("actions", []):
+        action = parse_action(raw_action)
+        if (
+            action["type"] == "d"
+            and action["action"] == "dh"
+            and action["player"] == player
+        ):
+            return True
+    return False
 
 
 def _get_legal_actions(game_state: GameState, player: int) -> list[str]:
@@ -94,7 +154,7 @@ def _get_legal_actions(game_state: GameState, player: int) -> list[str]:
         legal_actions.append('cbr')
     return legal_actions
 
-def _derive_offset_from_position(game_state: GameState, hand: dict,  player: int) -> str:
+def _derive_offset_from_position(game_state: GameState, hand: dict,  player: int) -> int:
     num_players = len(hand['blinds_or_straddles'])
     button =  num_players - 1
     offset = (player - button) % num_players
@@ -109,7 +169,7 @@ def _derive_player_position(game_state: GameState, hand: dict,  player: int) -> 
         elif offset == 1:
             return 'BB'
     else:
-        k = f"+ {offset - 3}" if offset > 3 else ""
+        k = f" + {offset - 3}" if offset > 3 else ""
         match offset:
             case 0:
                 return 'BTN'
@@ -118,7 +178,7 @@ def _derive_player_position(game_state: GameState, hand: dict,  player: int) -> 
             case 2:
                 return 'BB'
             case _:
-                return f'UTG {k}'
+                return f'UTG{k}'
             
                 
 
@@ -131,7 +191,7 @@ def create_poker_state(hand: dict, game_state: GameState, action: dict, decision
         player = action_player,
         position = _derive_player_position(game_state= game_state, hand= hand, player= action_player),
         offset_from_button = _derive_offset_from_position(game_state= game_state, hand= hand, player= action_player),
-        hole_cards = game_state.hole_cards.copy(),
+        hole_cards = copy.deepcopy(game_state.hole_cards),
         
         board = game_state.board.copy(),
         street = game_state.street,
@@ -142,9 +202,10 @@ def create_poker_state(hand: dict, game_state: GameState, action: dict, decision
         to_call = game_state.to_call(player= action_player),
         
         active_players = game_state.active_players.copy(),
-        action_history = game_state.action_history.copy(),
+        action_history = copy.deepcopy(game_state.action_history),
         legal_actions = _get_legal_actions(game_state= game_state, player= action_player),
         
-        target = ta
+        target = ta,
+        metadata = copy.deepcopy(hand.get("metadata"))
     )
     return ps
