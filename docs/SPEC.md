@@ -3,8 +3,6 @@
 Status: DRAFT for team review. Written against branch `max` at commit 6250b34, then updated after the baseline cleanup commits (hygiene, parser key rename, `main.py`), the merge of `origin/main` (PR #6, `generate_states.py`) and the hole-card leak fix.
 Replaces the scope in the README (CFR, Deep CFR, simulator, milestones M1 to M5).
 
-Reading time: about 15 minutes in full. Section 10 lists the decisions we need from you. Short on time: read sections 1, 2, the table in 8, and 10.
-
 ---
 
 ## 1. Summary
