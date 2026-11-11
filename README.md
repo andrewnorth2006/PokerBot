@@ -31,7 +31,17 @@ There is no `tests/` folder, `requirements.txt`, or training code yet.
 git submodule update --init
 ```
 
-The full dataset is large and may exceed a small disk quota. To fetch only one file instead, download it from GitHub and pass its path to `main.py`.
+**Short on disk?** The full shallow checkout is about 18 GB (16 GB files, 1.8 GB git data), almost all of it `data/handhq` (21,782 `.phhs` files). `data/pluribus` (10,000 files) and `data/wsop` (83 files) are about 40 MB on disk. To fetch only those two, run these one at a time (stop if the clone fails, or the sparse step would apply to this repo instead):
+
+```bash
+git submodule init real_data/phh-dataset && mkdir -p .git/modules/real_data
+git clone --filter=blob:none --depth 1 --no-checkout --separate-git-dir=.git/modules/real_data/phh-dataset https://github.com/uoftcprg/phh-dataset.git real_data/phh-dataset
+git -C real_data/phh-dataset sparse-checkout set --cone data/pluribus data/wsop
+git -C real_data/phh-dataset fetch --depth 1 --filter=blob:none origin e47fbd5816372360bade4de5d712346fe1bb70f6
+git -C real_data/phh-dataset checkout e47fbd5816372360bade4de5d712346fe1bb70f6
+```
+
+This leaves about 50 MB in total. `git submodule status` then shows the pinned commit as initialised.
 
 **Python.** Use Python 3.12 (`tomllib`, needed by the planned parser rewrite, requires 3.11+). `.venv/` is no longer tracked, so create your own: `python3.12 -m venv .venv`. If you used the old committed `.venv`, delete and re-create it. The current code uses only the standard library; `requirements.txt` is still to come (WP0).
 
