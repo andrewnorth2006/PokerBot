@@ -2,3 +2,6 @@ src/jdctest/
 __pycache__/
 *.pyc
 .DS_Store
+zenodo/
+zendo/
+data/processed/
