@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from parse_PHH import load_hands
+from pokerbot.data.phh import load_hands
 
 
 def recover_hole_cards(hand: dict) -> list[list[str] | None]:

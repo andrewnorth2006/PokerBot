@@ -3,10 +3,10 @@ import argparse
 import json
 from dataclasses import asdict
 
-from generate_states import generate_states
-from preprocessing import encode_states, iter_hands
-from encoding_config import DEFAULT_ENCODING_CONFIG, EncodingConfig
-from deduplication import DeduplicationReport
+from pokerbot.game.replay import generate_states
+from pokerbot.data.pipeline import encode_states, iter_hands
+from pokerbot.encoding.config import DEFAULT_ENCODING_CONFIG, EncodingConfig
+from pokerbot.data.deduplication import DeduplicationReport
 
 
 def main():

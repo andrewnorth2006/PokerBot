@@ -1,7 +1,7 @@
 from copy import deepcopy
-from state_dataclasses import PokerState, TargetAction, GameState
-from parse_PHH import _parse_chip_amount
-from prepare_hands import recover_hole_cards
+from pokerbot.game.state import PokerState, TargetAction, GameState
+from pokerbot.data.phh import _parse_chip_amount
+from pokerbot.data.cards import recover_hole_cards
 
 
 def generate_states(hand: dict) -> list[PokerState]:

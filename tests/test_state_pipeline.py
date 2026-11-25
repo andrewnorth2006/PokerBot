@@ -10,10 +10,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from encoder.state_to_numeric import encode_training_example, state_to_numeric
-from generate_states import generate_states, parse_action
-from parse_PHH import parse_hand, validate_hand
-from state_dataclasses import GameState
+from pokerbot.encoding.encoder import encode_training_example, state_to_numeric
+from pokerbot.game.replay import generate_states, parse_action
+from pokerbot.data.phh import parse_hand, validate_hand
+from pokerbot.game.state import GameState
 
 
 def hand(actions=(), stacks=(1000, 1000, 1000)):

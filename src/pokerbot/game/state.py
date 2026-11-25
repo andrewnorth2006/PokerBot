@@ -132,7 +132,7 @@ class GameState:
 
     @classmethod
     def from_hand(cls, hand: dict):
-        from parse_PHH import validate_hand
+        from pokerbot.data.phh import validate_hand
         validate_hand(hand)
 
         stacks = hand["starting_stacks"].copy()

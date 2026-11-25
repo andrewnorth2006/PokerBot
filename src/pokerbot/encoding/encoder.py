@@ -1,15 +1,14 @@
 """Encode readable poker states as fixed-length MLP inputs.
 
-Import as encoder.state_to_numeric with src on the Python import path.
-The helpers below are intentionally unfinished; fill them in one at a time.
+Import as pokerbot.encoding.encoder with src on the Python import path.
 Do not modify the original PokerState or include its target in the features.
 """
 
 from math import isfinite
 
-from state_dataclasses import ActionRecord, PokerState, TargetAction
+from pokerbot.game.state import ActionRecord, PokerState, TargetAction
 
-from .numeric_dataclasses import (
+from .numeric import (
     NumericPokerState,
     NumericTargetAction,
     NumericTrainingExample,

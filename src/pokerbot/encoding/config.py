@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
-from encoder.state_to_numeric import (
+from pokerbot.encoding.encoder import (
     ACTION_ORDER, STREET_ORDER, ENCODING_VERSION, HISTORY_LENGTH, MAX_PLAYERS,
 )
 

@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
-from parse_PHH import load_hands, parse_hand, parse_hands, save_hand, validate_hand
+from pokerbot.data.phh import load_hands, parse_hand, parse_hands, save_hand, validate_hand
 
 
 # Deliberately reordered fields, multiline actions, comments, mixed quotes,

@@ -1,7 +1,7 @@
 # Deep Learning Implementation
 
 This document explains the supervised neural network implemented in
-[src/training.py](src/training.py): what it predicts, how its weights learn,
+[src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): what it predicts, how its weights learn,
 how poker rules constrain its output, and how a trained model is evaluated
 and used. It describes the current implementation rather than a proposed design.
 
@@ -40,7 +40,7 @@ prediction in this implementation.
 ## 2. What reaches the network
 
 The training CLI defaults to `max_players=10` and `history_length=20`.
-[EncodingConfig](src/encoding_config.py) gives this configuration **644 input
+[EncodingConfig](src/pokerbot/encoding/config.py) gives this configuration **644 input
 features**. The encoder lays them out as follows:
 
 | Feature block | Values with the training CLI defaults |
@@ -219,7 +219,7 @@ decisions contribute more terms to the objective.
 
 ## 7. Splits, validation, and model selection
 
-[training_data.py](src/training_data.py) deduplicates the complete input corpus
+[dataset.py](src/pokerbot/learning/dataset.py) deduplicates the complete input corpus
 before assigning each source hand to a split. A SHA-256 hash of the seed and
 `source_hand_key` determines membership. Defaults are approximately 80% train,
 10% validation, and 10% test by hand count.
@@ -288,7 +288,7 @@ an `ActionPolicy`. Loading defaults to CPU; another device can be supplied.
 Given a current readable `PokerState`:
 
 ```python
-from training import load_policy
+from pokerbot.learning.trainer import load_policy
 
 policy = load_policy("data/training/run1/best.pt")
 probabilities = policy.predict(state)
@@ -313,7 +313,7 @@ From the repository root:
 ```bash
 .venv/bin/python -m pip install -r requirements-training.txt
 
-PYTHONPATH=src .venv/bin/python src/training.py \
+PYTHONPATH=src .venv/bin/python src/train_human.py \
   real_data/phh-dataset/data/human_hands \
   --output-dir data/training/run1 \
   --epochs 20 \
@@ -373,14 +373,14 @@ evaluation, and inference check also completed successfully. See
 
 | File / entry point | Responsibility |
 |---|---|
-| [src/training.py](src/training.py): `MLP` | Network architecture and forward pass |
-| [src/training.py](src/training.py): `make_loader` | Tensor conversion and batching |
-| [src/training.py](src/training.py): `masked_logits` | Hard legal-action constraints |
-| [src/training.py](src/training.py): `train_epoch` | Loss, backpropagation, and optimizer updates |
-| [src/training.py](src/training.py): `evaluate` | Evaluation loss and classification metrics |
-| [src/training.py](src/training.py): `run_training` | Training lifecycle, validation selection, and final test |
-| [src/training.py](src/training.py): `save_checkpoint`, `load_policy`, `ActionPolicy` | Saved-model persistence and inference |
-| [src/training_data.py](src/training_data.py) | Dataset assembly, source-hand splits, and coverage reporting |
-| [src/encoding_config.py](src/encoding_config.py) | Input-layout configuration and feature count |
-| [src/encoder/state_to_numeric.py](src/encoder/state_to_numeric.py) | Feature, mask, and label encoding |
-| [src/preprocessing.py](src/preprocessing.py) | Input loading and encoded-example validation |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `MLP` | Network architecture and forward pass |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `make_loader` | Tensor conversion and batching |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `masked_logits` | Hard legal-action constraints |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `train_epoch` | Loss, backpropagation, and optimizer updates |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `evaluate` | Evaluation loss and classification metrics |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `run_training` | Training lifecycle, validation selection, and final test |
+| [src/pokerbot/learning/trainer.py](src/pokerbot/learning/trainer.py): `save_checkpoint`, `load_policy`, `ActionPolicy` | Saved-model persistence and inference |
+| [src/pokerbot/learning/dataset.py](src/pokerbot/learning/dataset.py) | Dataset assembly, source-hand splits, and coverage reporting |
+| [src/pokerbot/encoding/config.py](src/pokerbot/encoding/config.py) | Input-layout configuration and feature count |
+| [src/pokerbot/encoding/encoder.py](src/pokerbot/encoding/encoder.py) | Feature, mask, and label encoding |
+| [src/pokerbot/data/pipeline.py](src/pokerbot/data/pipeline.py) | Input loading and encoded-example validation |

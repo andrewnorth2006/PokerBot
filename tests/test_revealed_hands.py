@@ -10,10 +10,10 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
-from encoder.state_to_numeric import encode_training_example
-from generate_states import generate_states
-from parse_PHH import load_hands
-from prepare_hands import prepare_hand, recover_hole_cards, save_prepared_hands, load_prepared_hands
+from pokerbot.encoding.encoder import encode_training_example
+from pokerbot.game.replay import generate_states
+from pokerbot.data.phh import load_hands
+from pokerbot.data.cards import prepare_hand, recover_hole_cards, save_prepared_hands, load_prepared_hands
 from test_state_pipeline import hand, FULL_HAND
 
 

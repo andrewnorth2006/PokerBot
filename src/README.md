@@ -1,7 +1,7 @@
-# Preprocessing for supervised poker imitation
+# Source guide
 
 The preprocessing pipeline produces readable decision states and encoded examples
-in memory. `training.py` batches these examples into tensors, trains a discrete
+in memory. `pokerbot/learning/trainer.py` batches these examples into tensors, trains a discrete
 action MLP, evaluates it, and saves a checkpoint/report. Importing these modules
 does not process any files or start training. Intermediate dataset persistence
 remains optional future work.
@@ -14,7 +14,7 @@ PHH / PHHS files
     -> replay every player's actions
     -> readable pre-action PokerState objects with separate targets
     -> numeric inputs, legal-action masks, and observed-action labels
-    -> training.py: masked action classification, validation, saved policy
+    -> shared trainer: masked action classification, validation, saved policy
 ```
 
 ## Which decisions qualify?
@@ -37,21 +37,41 @@ Other players' recovered holdings, later board cards, and outcomes are not
 features. The observed next action is a separate target, not part of the input.
 Conflicting holdings and duplicate physical cards are rejected.
 
-## Modules and interfaces
+## Directory map
 
-| Module | Responsibility |
-| --- | --- |
-| `parse_PHH.py` | Parse standalone PHH or PHHS TOML collections; normalize setup and source metadata. |
-| `deduplication.py` | Identify repeated source hands, reject conflicting copies, and retain provenance and counts. |
-| `prepare_hands.py` | Recover cards via `recover_hole_cards`; also contains optional export helpers that the in-memory workflow does not call. |
-| `state_dataclasses.py` | Maintain replay state and define readable `PokerState`, `ActionRecord`, and `TargetAction` objects. |
-| `generate_states.py` | Replay a parsed hand and return eligible pre-action states. |
-| `preprocessing.py` | Iterate input files and encode readable states with a consistent configuration. |
-| `encoding_config.py` | Immutable `EncodingConfig`, shared defaults, supported encoder version, and expected feature count. |
-| `encoder/` | Convert a state and its target into numeric representations. |
-| `training_data.py` | Assign deduplicated source hands to reproducible train/validation/test splits and report eligible decisions. |
-| `training.py` | Train and evaluate the action MLP, select/save a checkpoint, and load it for masked inference. |
-| `../main.py` | Run the pipeline when explicitly invoked and display counts or optionally write a diagnostic report. |
+Start with `train_human.py` or `train_robot.py`. Both use the same learning code;
+only the dataset requirements and encoder defaults differ.
+
+```text
+src/
+├── train_human.py          # Human training command (10-seat default)
+├── train_robot.py          # Robot training command (2 seats, both holdings known)
+└── pokerbot/
+    ├── data/
+    │   ├── phh.py         # Parse and normalize PHH/PHHS
+    │   ├── cards.py       # Recover cards; optional JSONL export
+    │   ├── deduplication.py
+    │   └── pipeline.py    # Load hands and validate encoded examples
+    ├── game/
+    │   ├── state.py       # Readable state records and betting rules
+    │   └── replay.py      # Reconstruct pre-action decision snapshots
+    ├── encoding/
+    │   ├── config.py      # Immutable feature-layout configuration
+    │   ├── numeric.py     # Numeric state and target records
+    │   └── encoder.py     # Convert readable states into features
+    └── learning/
+        ├── dataset.py     # Dataset profiles and whole-hand splits
+        ├── trainer.py     # MLP, fitting, metrics, checkpoints, inference
+        └── robot.py       # Robot training profile and Python API
+```
+
+`../main.py` is the preprocessing command: inspect hands, replay/encode them,
+and optionally save a diagnostic report. Tests live in `../tests/`.
+
+Run the training scripts directly from the repository root; they locate the
+package automatically. For Python imports, preprocessing, or module commands,
+set `PYTHONPATH=src`. For example, the optional card export utility is now
+`PYTHONPATH=src .venv/bin/python -m pokerbot.data.cards --help`.
 
 Use Python 3.11+ and put `src` on the Python import path. The project's `.venv`
 currently provides Python 3.12.3; preprocessing needs no third-party packages.
@@ -59,10 +79,10 @@ Use `.venv/bin/python` for project commands and tests. The following is an
 example for future use; it processes data only when executed:
 
 ```python
-from preprocessing import iter_hands, encode_states, validate_encoded_examples
-from generate_states import generate_states
-from encoding_config import EncodingConfig
-from deduplication import DeduplicationReport
+from pokerbot.data.pipeline import iter_hands, encode_states, validate_encoded_examples
+from pokerbot.game.replay import generate_states
+from pokerbot.encoding.config import EncodingConfig
+from pokerbot.data.deduplication import DeduplicationReport
 
 source = "real_data/phh-dataset/data/human_hands"
 config = EncodingConfig(max_players=10, history_length=20)
@@ -72,7 +92,7 @@ for hand in iter_hands(source, report=report):
     states = generate_states(hand)  # Readable intermediate objects; [] if ineligible.
     examples = encode_states(states, config=config)
     validate_encoded_examples(examples, config=config)
-    # Consume encoded examples directly, or use training.py for a full run.
+    # Consume encoded examples directly, or use train_human.py or train_robot.py for a full run.
     # Nothing is written to disk by these calls.
 ```
 
@@ -200,7 +220,7 @@ PYTHONPATH=src .venv/bin/python main.py path/to/hands --max-players 10 --history
 No hand/state/feature dataset is saved by `main.py`. Its optional `--report`
 argument writes diagnostic counts, duplicate references, encoding configuration,
 and skipped-hand reasons only. Existing
-export helpers in `prepare_hands.py` are separate, explicitly invoked utilities.
+export helpers in `pokerbot/data/cards.py` are separate, explicitly invoked utilities.
 
 Malformed source files stop parsing. Hands with no known-card decisions are
 passed over normally. Unsupported replay or encoding raises `ValueError`; the
@@ -216,7 +236,7 @@ install it in the project environment if needed:
 
 ```bash
 .venv/bin/python -m pip install -r requirements-training.txt
-PYTHONPATH=src .venv/bin/python src/training.py real_data/phh-dataset/data/human_hands \
+PYTHONPATH=src .venv/bin/python src/train_human.py real_data/phh-dataset/data/human_hands \
   --output-dir data/training/run1 --skip-invalid
 ```
 
@@ -278,7 +298,7 @@ checks. The default seed is 42; the default CPU thread count is four.
 Load the policy and use a readable pre-action state without a target:
 
 ```python
-from training import load_policy
+from pokerbot.learning.trainer import load_policy
 
 policy = load_policy("data/training/run1/best.pt")  # CPU by default.
 # state is a PokerState with the current board, own cards, public history,
@@ -307,6 +327,54 @@ Run the full test suite (training tests skip when PyTorch is not installed):
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
+## Robot heads-up training
+
+`train_robot.py` provides a separate entry point using the shared trainer:
+
+```bash
+.venv/bin/python src/train_robot.py path/to/robot-hands.phhs \
+  --output-dir data/training/robot-run1 --epochs 20
+```
+
+Supply one PHH/PHHS file or a deliberately selected folder of heads-up no-limit
+robot files. The local ACPC archive also contains fixed-limit and three-player
+games; do not point this command at the whole archive. Inputs remain in memory,
+so start with a small subset. The standard `train_human.py` command remains the
+human workflow and retains its ten-seat CLI default.
+
+The robot command fixes `max_players=2` (444 features with 20 historical actions)
+and requires complete recoverable hole cards for both players. Both players
+provide observed-action targets. The profile cannot verify that named players
+are robots; choose the appropriate source files. It uses the existing private
+card visibility rules, legal-action masking, validation selection, and test
+evaluation. `--skip-invalid` reports whole hands rejected for player count,
+missing cards, or unsupported replay. Parser failures, including fixed-limit
+files, and duplicate conflicts still stop the run.
+
+The Python equivalent is:
+
+```python
+from pokerbot.learning.robot import run_robot_training
+from pokerbot.learning.trainer import load_policy
+
+report = run_robot_training("path/to/robot-hands.phhs", "data/training/robot-run1",
+                            epochs=20, device="cpu")
+policy = load_policy(report["checkpoint"])
+probabilities = policy.predict(state)  # Unlabelled heads-up PokerState.
+```
+
+`history_length` is configurable; other training options match `run_training`.
+The wrapper fixes `config` and `dataset_profile`, so do not supply those two
+arguments. Reports record `dataset.profile` and checkpoints record
+`training_options.dataset_profile` as `robot-headsup`. Old checkpoints remain
+loadable. Use the checkpoint path to choose a model at inference; this does not
+add interactive play or bet-size prediction.
+
+Splits still use deduplicated source-hand identity. This does not group related
+ACPC seat permutations or repeated deals with different action logs into a
+single split, nor measure generalization to unseen bots. Use these initial runs
+as imitation baselines; match/deal grouping is a separate future improvement.
+
 ## Current limits
 
 Replay supports standard no-limit hold'em with one board, ordinary small/big
@@ -320,7 +388,7 @@ Readable decision states and encoded arrays can optionally be cached for later
 reuse. Neither cache is required for the current training workflow.
 
 Default preprocessing now deduplicates source hands. Training must still keep
-all decisions from a source hand within the same split: `training_data.py` uses
+all decisions from a source hand within the same split: `pokerbot/learning/dataset.py` uses
 `source_hand_key`, not decision index or file/section ID. Any future learned
 preprocessing statistics must be fit on the train split only. Revealed-card
 selection underrepresents early folders; it does not provide an unbiased sample

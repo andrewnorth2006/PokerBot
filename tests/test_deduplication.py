@@ -12,8 +12,8 @@ import sys
 
 from test_preprocessing import main
 from test_phh_parser import HUMAN, parse_hand
-from deduplication import DeduplicationReport, deduplicate_hands
-from preprocessing import iter_hands
+from pokerbot.data.deduplication import DeduplicationReport, deduplicate_hands
+from pokerbot.data.pipeline import iter_hands
 
 
 class DeduplicationTests(unittest.TestCase):

@@ -5,15 +5,17 @@ import hashlib
 import math
 from pathlib import Path
 
-from deduplication import DeduplicationReport
-from encoder.numeric_dataclasses import NumericTrainingExample
-from encoder.state_to_numeric import ACTION_ORDER
-from encoding_config import EncodingConfig
-from generate_states import generate_states
-from preprocessing import encode_states, iter_hands
+from pokerbot.data.deduplication import DeduplicationReport
+from pokerbot.encoding.numeric import NumericTrainingExample
+from pokerbot.encoding.encoder import ACTION_ORDER
+from pokerbot.encoding.config import EncodingConfig
+from pokerbot.game.replay import generate_states
+from pokerbot.data.pipeline import encode_states, iter_hands
+from pokerbot.data.cards import recover_hole_cards
 
 
 SPLITS = ('train', 'validation', 'test')
+DATASET_PROFILES = ('standard', 'robot-headsup')
 
 
 def validate_split_fractions(validation_fraction: float, test_fraction: float) -> None:
@@ -52,6 +54,7 @@ def load_training_data(
     source: str | Path, *, config: EncodingConfig, seed: int = 42,
     validation_fraction: float = 0.1, test_fraction: float = 0.1,
     skip_invalid: bool = False,
+    dataset_profile: str = 'standard',
 ) -> TrainingData:
     """Deduplicate globally, assign whole hands, then replay/encode each hand.
 
@@ -60,6 +63,10 @@ def load_training_data(
     All encoded examples are retained in memory for the initial training workflow.
     """
     validate_split_fractions(validation_fraction, test_fraction)
+    if dataset_profile not in DATASET_PROFILES:
+        raise ValueError(f'Unknown dataset profile: {dataset_profile}')
+    if dataset_profile == 'robot-headsup' and config.max_players != 2:
+        raise ValueError('Robot heads-up training requires max_players=2')
     examples = {split: [] for split in SPLITS}
     hand_keys = {split: [] for split in SPLITS}
     skipped = []
@@ -71,6 +78,11 @@ def load_training_data(
         split = hand_split(key, seed=seed, validation_fraction=validation_fraction,
                            test_fraction=test_fraction)
         try:
+            if dataset_profile == 'robot-headsup':
+                if len(hand['starting_stacks']) != 2:
+                    raise ValueError('Robot heads-up training requires exactly two players')
+                if not all(recover_hole_cards(hand)):
+                    raise ValueError('Robot heads-up training requires known hole cards for both players')
             encoded = encode_states(generate_states(hand), config=config)
         except ValueError as exc:
             if not skip_invalid:
@@ -94,6 +106,7 @@ def load_training_data(
         )
     report = {
         'source': str(Path(source).resolve()),
+        'profile': dataset_profile,
         'encoding_config': config.to_dict(),
         'feature_count': config.feature_count,
         'deduplication': asdict(deduplication),

@@ -1,4 +1,4 @@
-"""Train discrete poker actions: PYTHONPATH=src .venv/bin/python src/training.py --help."""
+"""Train discrete poker actions: PYTHONPATH=src .venv/bin/python src/train_human.py --help."""
 
 import argparse
 import json
@@ -9,12 +9,12 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from encoder.numeric_dataclasses import NumericPokerState, NumericTrainingExample
-from encoder.state_to_numeric import ACTION_ORDER, state_to_numeric
-from encoding_config import DEFAULT_ENCODING_CONFIG, EncodingConfig
-from preprocessing import validate_encoded_examples, validate_encoded_states
-from state_dataclasses import PokerState
-from training_data import SPLITS, load_training_data, validate_split_fractions
+from pokerbot.encoding.numeric import NumericPokerState, NumericTrainingExample
+from pokerbot.encoding.encoder import ACTION_ORDER, state_to_numeric
+from pokerbot.encoding.config import DEFAULT_ENCODING_CONFIG, EncodingConfig
+from pokerbot.data.pipeline import validate_encoded_examples, validate_encoded_states
+from pokerbot.game.state import PokerState
+from pokerbot.learning.dataset import DATASET_PROFILES, SPLITS, load_training_data, validate_split_fractions
 
 
 CHECKPOINT_VERSION = 1
@@ -183,6 +183,7 @@ def run_training(
     learning_rate: float = 1e-3, hidden_dims: tuple[int, ...] = (256, 128),
     seed: int = 42, validation_fraction: float = 0.1, test_fraction: float = 0.1,
     patience: int = 5, skip_invalid: bool = False, device: str = 'auto', num_threads: int = 4,
+    dataset_profile: str = 'standard',
 ) -> dict:
     """Select by validation loss, then evaluate the best model on test once."""
     if epochs <= 0 or batch_size <= 0 or patience <= 0 or num_threads <= 0:
@@ -192,6 +193,10 @@ def run_training(
     if not hidden_dims or any(type(n) is not int or n <= 0 for n in hidden_dims):
         raise ValueError('Hidden dimensions must be positive integers')
     validate_split_fractions(validation_fraction, test_fraction)
+    if dataset_profile not in DATASET_PROFILES:
+        raise ValueError(f'Unknown dataset profile: {dataset_profile}')
+    if dataset_profile == 'robot-headsup' and config.max_players != 2:
+        raise ValueError('Robot heads-up training requires max_players=2')
     output_dir = Path(output_dir)
     checkpoint_path, report_path = output_dir / 'best.pt', output_dir / 'report.json'
     for path in (checkpoint_path, report_path):
@@ -208,7 +213,8 @@ def run_training(
     torch.backends.cudnn.deterministic = True
 
     data = load_training_data(source, config=config, seed=seed, validation_fraction=validation_fraction,
-                              test_fraction=test_fraction, skip_invalid=skip_invalid)
+                              test_fraction=test_fraction, skip_invalid=skip_invalid,
+                              dataset_profile=dataset_profile)
     for split in SPLITS:
         stats = data.report['splits'][split]
         print(f'{split}: {stats["hand_count"]} hands, {stats["decision_count"]} decisions; '
@@ -226,7 +232,8 @@ def run_training(
     model = MLP(config.feature_count, hidden_dims).to(selected_device)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_dir.mkdir(parents=True, exist_ok=True)
-    training_options = {'epochs': epochs, 'batch_size': batch_size, 'learning_rate': learning_rate,
+    training_options = {'dataset_profile': dataset_profile,
+                        'epochs': epochs, 'batch_size': batch_size, 'learning_rate': learning_rate,
                         'hidden_dims': list(hidden_dims), 'seed': seed, 'patience': patience,
                         'device': str(selected_device), 'num_threads': num_threads,
                         'split': data.report['split'], 'torch_version': str(torch.__version__)}
@@ -258,11 +265,19 @@ def run_training(
     return report
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description='Train fold/check-call/bet-raise imitation from PHH/PHHS hands')
+def main(argv: list[str] | None = None, *, dataset_profile: str = 'standard') -> None:
+    if dataset_profile not in DATASET_PROFILES:
+        raise ValueError(f'Unknown dataset profile: {dataset_profile}')
+    robot = dataset_profile == 'robot-headsup'
+    parser = argparse.ArgumentParser(description=(
+        'Train a separate heads-up robot policy from known-card no-limit PHH/PHHS hands'
+        if robot else 'Train fold/check-call/bet-raise imitation from PHH/PHHS hands'))
     parser.add_argument('source', type=Path, help='PHH/PHHS file or folder (or existing prepared JSONL)')
     parser.add_argument('--output-dir', type=Path, required=True, help='Directory without existing best.pt/report.json')
-    parser.add_argument('--max-players', type=int, default=10, help='Default: 10 for the human corpus')
+    if robot:
+        parser.set_defaults(max_players=2)
+    else:
+        parser.add_argument('--max-players', type=int, default=10, help='Default: 10 for the human corpus')
     parser.add_argument('--history-length', type=int, default=DEFAULT_ENCODING_CONFIG.history_length)
     parser.add_argument('--epochs', type=int, default=20)
     parser.add_argument('--batch-size', type=int, default=64)
@@ -275,7 +290,7 @@ def main() -> None:
     parser.add_argument('--skip-invalid', action='store_true', help='Report unsupported hands and continue')
     parser.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto')
     parser.add_argument('--num-threads', type=int, default=4)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         config = EncodingConfig(max_players=args.max_players, history_length=args.history_length)
         run_training(args.source, args.output_dir, config=config, epochs=args.epochs,
@@ -283,7 +298,7 @@ def main() -> None:
                      hidden_dims=tuple(args.hidden_dims), seed=args.seed,
                      validation_fraction=args.validation_fraction, test_fraction=args.test_fraction,
                      patience=args.patience, skip_invalid=args.skip_invalid, device=args.device,
-                     num_threads=args.num_threads)
+                     num_threads=args.num_threads, dataset_profile=dataset_profile)
     except ValueError as exc:
         parser.error(str(exc))
 

@@ -14,8 +14,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'src'))
 
 from main import main
-from generate_states import generate_states
-from preprocessing import encode_states, iter_hands
+from pokerbot.game.replay import generate_states
+from pokerbot.data.pipeline import encode_states, iter_hands
 from test_phh_parser import HUMAN
 from test_state_pipeline import hand
 

@@ -8,13 +8,13 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from math import isfinite
 
-from encoder.numeric_dataclasses import NumericPokerState, NumericTrainingExample
-from encoder.state_to_numeric import ACTION_ORDER, encode_training_example
-from encoding_config import DEFAULT_ENCODING_CONFIG, EncodingConfig
-from deduplication import DeduplicationReport, deduplicate_hands
-from parse_PHH import load_hands
-from prepare_hands import load_prepared_hands
-from state_dataclasses import PokerState
+from pokerbot.encoding.numeric import NumericPokerState, NumericTrainingExample
+from pokerbot.encoding.encoder import ACTION_ORDER, encode_training_example
+from pokerbot.encoding.config import DEFAULT_ENCODING_CONFIG, EncodingConfig
+from pokerbot.data.deduplication import DeduplicationReport, deduplicate_hands
+from pokerbot.data.phh import load_hands
+from pokerbot.data.cards import load_prepared_hands
+from pokerbot.game.state import PokerState
 
 
 def iter_hands(source: str | Path, *, deduplicate: bool = True,

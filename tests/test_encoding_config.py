@@ -5,8 +5,8 @@ from dataclasses import FrozenInstanceError
 import unittest
 
 from test_state_pipeline import hand, FULL_HAND, generate_states
-from encoding_config import DEFAULT_ENCODING_CONFIG, EncodingConfig
-from preprocessing import encode_states, validate_encoded_examples
+from pokerbot.encoding.config import DEFAULT_ENCODING_CONFIG, EncodingConfig
+from pokerbot.data.pipeline import encode_states, validate_encoded_examples
 
 
 class EncodingConfigTests(unittest.TestCase):

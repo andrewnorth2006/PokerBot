@@ -16,11 +16,11 @@ try:
 except ModuleNotFoundError:
     raise unittest.SkipTest('Install requirements-training.txt to run training tests')
 
-from encoder.numeric_dataclasses import NumericPokerState, NumericTargetAction, NumericTrainingExample
-from encoding_config import EncodingConfig
-from training import (ActionPolicy, MLP, evaluate, load_policy, make_loader,
+from pokerbot.encoding.numeric import NumericPokerState, NumericTargetAction, NumericTrainingExample
+from pokerbot.encoding.config import EncodingConfig
+from pokerbot.learning.trainer import (ActionPolicy, MLP, evaluate, load_policy, make_loader,
                       masked_logits, run_training, save_checkpoint, train_epoch)
-from training_data import SPLITS, hand_split, load_training_data
+from pokerbot.learning.dataset import SPLITS, hand_split, load_training_data
 
 
 CONFIG = EncodingConfig(max_players=3, history_length=2)
@@ -239,7 +239,7 @@ class TrainingTests(unittest.TestCase):
             write_corpus(source)
             validation = [{'loss': loss, 'accuracy': .5} for loss in (.3, .4, .5)]
             test_result = {'loss': .6, 'accuracy': .4}
-            with patch('training.evaluate', side_effect=validation + [test_result]) as evaluation:
+            with patch('pokerbot.learning.trainer.evaluate', side_effect=validation + [test_result]) as evaluation:
                 report = run_training(source, Path(directory) / 'run', config=CONFIG, epochs=10,
                                       hidden_dims=(8,), patience=2, device='cpu', num_threads=1)
             self.assertEqual(evaluation.call_count, 4)
