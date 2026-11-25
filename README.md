@@ -13,12 +13,12 @@ training dataset; this pipeline does not filter labels by player name.
 ```text
 PHH / PHHS → iter_hands (deduplicated) → generate_states → readable PokerState objects
 PokerState objects → encode_states → numeric inputs and separate labels
-encoded examples → supervised MLP (training not implemented yet)
+encoded examples → supervised MLP → validation-selected checkpoint → legal action probabilities
 ```
 
 The active workflow runs in memory; saving intermediate hands or states is
 optional future work. See [src/README.md](src/README.md) for the preprocessing
-interfaces, eligibility rules, output contract, and future training handoff.
+interfaces, eligibility rules, output contract, and training usage.
 
 Preprocessing now validates clockwise betting order, rejects logs ending with
 an outstanding decision, and deduplicates source hands before emitting examples.
@@ -41,6 +41,32 @@ PYTHONPATH=src python3 main.py path/to/hand.phh
 PYTHONPATH=src python3 main.py real_data/phh-dataset/data/human_hands/abs_hand1.phhs --parse-only
 python3 -m unittest discover -s tests -v
 ```
+
+Train a discrete action policy on the human samples (PyTorch required):
+
+```bash
+.venv/bin/python -m pip install -r requirements-training.txt
+PYTHONPATH=src .venv/bin/python src/training.py real_data/phh-dataset/data/human_hands \
+  --output-dir data/training/run1 --skip-invalid
+```
+
+The training CLI defaults to ten-seat encoding, a 256/128-unit MLP, and at most
+20 epochs. It uses approximately 80/10/10 train/validation/test splits, assigned
+by a seeded hash of each deduplicated source hand. Every decision from a hand
+stays in one split. Validation loss selects `best.pt` and triggers early stopping;
+the selected model is then evaluated on test once. `report.json` records the
+splits, skipped hands, epoch history, losses, accuracy, per-action metrics, and
+confusion matrices. Choose a new output directory for each run. Generated runs
+under `data/training/` are ignored by Git.
+
+The three outputs are fold, check/call, and bet/raise. There is no bet-size
+prediction or size loss; chip amounts remain useful input context. Illegal
+actions receive zero probability during training, evaluation, and inference.
+`load_policy(...).predict(state)` accepts an unlabelled `PokerState` and returns
+action probabilities, or `None` if its rules-provided legal actions are empty.
+See [training and inference details](src/README.md#training-and-inference).
+For the network architecture, tensor shapes, loss, and weight updates, see
+[Deep Learning Implementation](DEEP_LEARNING_IMPLEMENTATION.md).
 
 Parsing requires Python 3.11+ (standard-library `tomllib`). Files may contain a
 single hand or numbered TOML sections such as `[1]`, `[2]`, and so on. Fields can
@@ -157,8 +183,9 @@ Pluribus PHH layout and the obfuscated human PHHS collections.
 The encoder defaults to at most six players (`--max-players` can change this).
 Replay uses decimal arithmetic for chip updates so fractional all-ins do not
 leave tiny positive stacks, and accepts recorded folds when checking is free.
-Replay reconstructs decision states; it does not award showdown/side-pot payouts,
-resolve exceptional out-of-turn rulings, or implement an MLP/training loop.
+Replay reconstructs decision states; it does not award showdown/side-pot payouts
+or resolve exceptional out-of-turn rulings. The separate `src/training.py`
+implements supervised action imitation; it does not simulate poker games.
 
 ## Historical design — superseded by the supervised direction above
 

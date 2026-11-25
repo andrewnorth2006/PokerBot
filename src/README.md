@@ -1,8 +1,10 @@
 # Preprocessing for supervised poker imitation
 
-The current pipeline produces readable decision states and encoded examples
-in memory. Training, batching into tensors, and dataset persistence are separate
-future work. Importing these modules does not process any files.
+The preprocessing pipeline produces readable decision states and encoded examples
+in memory. `training.py` batches these examples into tensors, trains a discrete
+action MLP, evaluates it, and saves a checkpoint/report. Importing these modules
+does not process any files or start training. Intermediate dataset persistence
+remains optional future work.
 
 ```text
 PHH / PHHS files
@@ -12,7 +14,7 @@ PHH / PHHS files
     -> replay every player's actions
     -> readable pre-action PokerState objects with separate targets
     -> numeric inputs, legal-action masks, and observed-action labels
-    -> future training code
+    -> training.py: masked action classification, validation, saved policy
 ```
 
 ## Which decisions qualify?
@@ -47,6 +49,8 @@ Conflicting holdings and duplicate physical cards are rejected.
 | `preprocessing.py` | Iterate input files and encode readable states with a consistent configuration. |
 | `encoding_config.py` | Immutable `EncodingConfig`, shared defaults, supported encoder version, and expected feature count. |
 | `encoder/` | Convert a state and its target into numeric representations. |
+| `training_data.py` | Assign deduplicated source hands to reproducible train/validation/test splits and report eligible decisions. |
+| `training.py` | Train and evaluate the action MLP, select/save a checkpoint, and load it for masked inference. |
 | `../main.py` | Run the pipeline when explicitly invoked and display counts or optionally write a diagnostic report. |
 
 Use Python 3.11+ and put `src` on the Python import path. The project's `.venv`
@@ -68,7 +72,7 @@ for hand in iter_hands(source, report=report):
     states = generate_states(hand)  # Readable intermediate objects; [] if ineligible.
     examples = encode_states(states, config=config)
     validate_encoded_examples(examples, config=config)
-    # Hand examples to your future training code here.
+    # Consume encoded examples directly, or use training.py for a full run.
     # Nothing is written to disk by these calls.
 ```
 
@@ -205,7 +209,105 @@ contributes no examples, including decisions preceding its failure. Direct
 Python callers can catch `ValueError` around each hand to implement the same
 policy while retaining the source ID and reason.
 
-## Current limits and future training handoff
+## Training and inference
+
+Preprocessing requires only Python 3.11+. Training additionally requires PyTorch;
+install it in the project environment if needed:
+
+```bash
+.venv/bin/python -m pip install -r requirements-training.txt
+PYTHONPATH=src .venv/bin/python src/training.py real_data/phh-dataset/data/human_hands \
+  --output-dir data/training/run1 --skip-invalid
+```
+
+Run commands from the repository root. The training CLI defaults to ten seats
+and 20 historical actions (644 features), while the preprocessing CLI and
+`DEFAULT_ENCODING_CONFIG` retain their six-seat defaults. The training API
+accepts an explicit `EncodingConfig`; the saved model always uses its own
+configuration at inference.
+
+The network is an MLP with hidden layers of 256 and 128 ReLU units and three
+output logits in `ACTION_ORDER`: `f`, `cc`, `cbr`. It learns each observed next
+action from its pre-action state, including earlier decisions by players whose
+own cards are recovered from later reveals. There is no future-street target,
+bet-size output, or size loss. `target.amount` is unused by training. Real chip
+amounts in the public history, pot, stacks, and contributions remain inputs.
+
+The workflow:
+
+1. Deduplicate the complete source corpus, then assign each source hand by a
+   SHA-256 hash of its `source_hand_key` and seed. Defaults are approximately
+   80% train, 10% validation, and 10% test. Ratios describe hands, not decisions.
+   Membership is independent of file path/order and remains stable as hands
+   are added, provided identity, seed, and fractions stay the same.
+2. Replay and encode whole hands with the existing information-visibility rules.
+   `--skip-invalid` reports unsupported hands and continues; it never preserves
+   only the early decisions of an invalid hand. Parsing failures and conflicting
+   copies remain hard errors. Empty splits cause an actionable error; there is
+   no fallback that reuses training examples for evaluation.
+3. Train with Adam and masked cross-entropy, using only the train split for
+   gradient updates. Illegal logits become negative infinity before the loss
+   or softmax. Labels must be legal, masks must be boolean and nonempty for
+   decisions, and features must remain finite in float32.
+4. Save `best.pt` whenever validation loss improves. Stop after five consecutive
+   epochs without improvement by default, or at the epoch limit. Reload the
+   best checkpoint and evaluate it on test once.
+5. Write `report.json` containing source identities for each split, class counts,
+   skipped-hand reasons, training options/history, the selected epoch, validation
+   and test loss/accuracy, per-action precision/recall/F1/support, and confusion
+   matrices. Confusion rows are actual actions; columns are predicted actions,
+   both ordered `f`, `cc`, `cbr`. Undefined precision/recall/F1 are reported as zero.
+   Missing training classes are printed explicitly and recorded in
+   `dataset.missing_training_actions`; accuracy cannot establish performance
+   on an action with no held-out examples.
+
+`best.pt` contains weights, hidden-layer dimensions, encoder configuration,
+action ordering, selected epoch/validation metrics, and training options. It is
+an inference checkpoint; it does not contain optimizer state for resuming a run.
+The report and model are written only inside the chosen output directory.
+Existing `best.pt` or `report.json` files are protected against overwriting.
+
+Useful options include `--epochs`, `--batch-size`, `--learning-rate`,
+`--hidden-dims 256 128`, `--seed`, `--validation-fraction`, `--test-fraction`,
+`--patience`, `--max-players`, `--history-length`, `--num-threads`, and
+`--device auto|cpu|cuda`. Auto selects CUDA when available. Seeds control model
+initialization, batch shuffling, and splits; exact numeric results can still
+differ across hardware/PyTorch versions. A CPU run is useful for reproducibility
+checks. The default seed is 42; the default CPU thread count is four.
+
+Load the policy and use a readable pre-action state without a target:
+
+```python
+from training import load_policy
+
+policy = load_policy("data/training/run1/best.pt")  # CPU by default.
+# state is a PokerState with the current board, own cards, public history,
+# stacks, metadata['big_blind'], and legal_actions from the rules engine.
+probabilities = policy.predict(state)
+# {'f': ..., 'cc': ..., 'cbr': ...}, with exactly zero for illegal actions.
+# None means this player has no decision to make.
+```
+
+`predict` does not read `state.target`. The caller supplies fresh legal actions
+from the game engine: an out-of-turn, folded, or all-in player has no decision.
+All-in opponents remain in the inputs as active seats with zero stacks; folded
+opponents remain present but inactive. For already encoded inputs,
+`policy.predict_numeric(numeric_state)` checks its configuration stamp and
+returns the same output. All-false inference masks return `None`, avoiding an
+undefined softmax. Training never includes these non-decisions as a fourth class.
+
+This initial workflow holds all encoded examples and later their tensors in
+memory. Larger corpora will need caching/streaming. There is no learned feature
+scaler; the existing normalization by big blinds remains unchanged. A bot that
+executes bet/raise still needs a separate legal bet-sizing rule.
+
+Run the full test suite (training tests skip when PyTorch is not installed):
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+## Current limits
 
 Replay supports standard no-limit hold'em with one board, ordinary small/big
 blinds, known finite starting stacks, and zero or uniform non-all-in antes.
@@ -214,15 +316,20 @@ and other unsupported forced-bet layouts are also rejected. Replay reconstructs
 decision states and validates ordinary betting order; it does not settle
 showdown/side-pot payouts or resolve exceptional out-of-turn rulings.
 
-Training code will need to convert lists to arrays/tensors, create batches,
-define the MLP and losses, and manage splits and persistence. Readable decision
-states are the intended optional checkpoint for later reuse; encoded arrays
-can also be cached once the encoder configuration is settled. Neither cache
-is required for the current workflow.
+Readable decision states and encoded arrays can optionally be cached for later
+reuse. Neither cache is required for the current training workflow.
 
 Default preprocessing now deduplicates source hands. Training must still keep
-all decisions from a source hand within the same split: use `source_hand_key`
-as the grouping identifier, not decision index or file/section ID. Split
-assignment itself remains part of future training work. Fit learned preprocessing statistics on the training split
-only. Revealed-card selection underrepresents early folders; it does not provide
-an unbiased sample of all human decisions.
+all decisions from a source hand within the same split: `training_data.py` uses
+`source_hand_key`, not decision index or file/section ID. Any future learned
+preprocessing statistics must be fit on the train split only. Revealed-card
+selection underrepresents early folders; it does not provide an unbiased sample
+of all human decisions. Held-out imitation metrics do not establish profitability
+or an equilibrium strategy, and hand-level splits do not measure generalization
+to entirely unseen players/sites.
+
+The November 25, 2026 human-sample check produced 24,307 eligible decisions from
+3,798 unique hands, with **zero fold labels** across all splits. This is more
+severe than just underrepresenting folds: that corpus cannot teach folding from
+positive examples. Keep the fold output for datasets that include known-card
+fold decisions; never fabricate hole cards for the excluded players.

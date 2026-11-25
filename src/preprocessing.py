@@ -6,8 +6,9 @@ writes datasets or trains a model; callers decide how to consume the results.
 
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from math import isfinite
 
-from encoder.numeric_dataclasses import NumericTrainingExample
+from encoder.numeric_dataclasses import NumericPokerState, NumericTrainingExample
 from encoder.state_to_numeric import ACTION_ORDER, encode_training_example
 from encoding_config import DEFAULT_ENCODING_CONFIG, EncodingConfig
 from deduplication import DeduplicationReport, deduplicate_hands
@@ -80,15 +81,35 @@ def encode_states(
 def validate_encoded_examples(
     examples: Iterable[NumericTrainingExample], *, config: EncodingConfig = DEFAULT_ENCODING_CONFIG,
 ) -> None:
-    """Reject mixed/stale feature configurations before future batching/training.
+    """Reject incompatible features, invalid masks, and illegal action labels.
 
     Call with the model's config when combining hand outputs. Vector length
     alone is insufficient: different player/history settings can have equal size.
     """
     for example in examples:
-        state = example.state
+        validate_encoded_states([example.state], config=config)
+        action = example.target.action
+        if type(action) is not int or not 0 <= action < len(ACTION_ORDER):
+            raise ValueError('Target action must be a valid action class index')
+        if not example.state.legal_action_mask[action]:
+            raise ValueError('Target action is illegal in its decision state')
+
+
+def validate_encoded_states(
+    states: Iterable[NumericPokerState], *, config: EncodingConfig = DEFAULT_ENCODING_CONFIG,
+    allow_no_action: bool = False,
+) -> None:
+    """Validate training or unlabelled inference inputs against a model config."""
+    for state in states:
         if (state.metadata.get('encoding_config') != config.to_dict()
                 or state.encoding_version != config.encoding_version
                 or len(state.features) != config.feature_count
                 or len(state.legal_action_mask) != len(ACTION_ORDER)):
             raise ValueError('Encoded example does not match the expected EncodingConfig')
+        if any(type(flag) is not bool for flag in state.legal_action_mask):
+            raise ValueError('Legal-action masks must contain booleans')
+        if not allow_no_action and not any(state.legal_action_mask):
+            raise ValueError('A decision must have at least one legal action')
+        if any(not isinstance(value, (int, float)) or not isfinite(value)
+               for value in state.features):
+            raise ValueError('Features must contain finite numbers')

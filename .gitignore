@@ -5,3 +5,4 @@ __pycache__/
 zenodo/
 zendo/
 data/processed/
+data/training/
