@@ -75,7 +75,13 @@ class GameState:
     action_history: list[ActionRecord]
     hole_cards: dict
 
-        # this is our main driver for updating the gamestate depending on actions taken
+    def __post_init__(self) -> None:
+        # Tracks whether a player has acted in the current betting round. Stud
+        # hands deal extra hole cards to begin a new street, which is only a
+        # new street once the previous round has seen betting.
+        self._round_has_actions = False
+
+    # this is our main driver for updating the gamestate depending on actions taken
     def apply_action(self, action: dict) -> None:
         if action["type"] == "d":
             if action["action"] == "db":
@@ -145,7 +151,14 @@ class GameState:
                 self.street = "river"
 
     def _apply_deal_hole(self, player: int, cards: list[str]) -> None:
-        self.hole_cards[player] = cards
+        # Stud hands deal another card to each player at the start of every
+        # street, so later deals extend a player's cards instead of replacing
+        # them. Seeing a deal to a player who already has cards after betting
+        # has occurred marks the start of a new street.
+        if player in self.hole_cards and self._round_has_actions:
+            self.reset_betting_round()
+
+        self.hole_cards.setdefault(player, []).extend(cards)
 
     def _apply_cbr(self, player: int, bet: int):
         chips_bet = bet - self.bets[player]
@@ -160,7 +173,8 @@ class GameState:
                 action="cbr",
                 amount=chips_bet
             )
-        )  
+        )
+        self._round_has_actions = True
 
     def _apply_cc(self, player: int):
         if self.bets[player] == self.current_bet():
@@ -184,6 +198,7 @@ class GameState:
                         amount= chips_bet
                     )
             )
+        self._round_has_actions = True
 
     def _apply_fold(self, player: int):
         self.active_players[player] = False
@@ -193,6 +208,8 @@ class GameState:
                 action="f"
             )
         )
+        self._round_has_actions = True
 
     def reset_betting_round(self):
         self.bets[:] = [0] * len(self.bets)
+        self._round_has_actions = False

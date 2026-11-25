@@ -1,6 +1,11 @@
 import copy
+import math
 
 from state_dataclasses import PokerState, TargetAction, GameState
+
+
+_RANKS = "23456789TJQKA"
+_SUITS = "cdhs"
 
 
 def generate_states(hand: dict) -> list[PokerState]:
@@ -71,6 +76,28 @@ def _normalize_hand(hand: dict) -> dict:
 
     return normalized
 
+def _parse_amount(raw_amount: str) -> int | float:
+    """Parse a chip amount, keeping whole numbers as ints.
+
+    PHH files from some sources (for example HandHQ) record chips as decimal
+    values such as ``0.25`` or ``600.5``, so the amount cannot be read with
+    ``int`` alone.
+    """
+    amount = float(raw_amount)
+    if not math.isfinite(amount):
+        raise ValueError(f"invalid chip amount: {raw_amount!r}")
+    return int(amount) if amount.is_integer() else amount
+
+
+def _is_known_card(card: str) -> bool:
+    """Return True for a real two-character card such as ``As`` or ``7d``.
+
+    PHH uses ``????`` (and similar placeholders) for hidden hole cards. Those
+    placeholders must never be treated as observed cards.
+    """
+    return len(card) == 2 and card[0] in _RANKS and card[1] in _SUITS
+
+
 def parse_action(raw_action: str) -> dict:
     a = {
         "type": None,
@@ -95,7 +122,7 @@ def parse_action(raw_action: str) -> dict:
         a["player"] = int(action_list[0][1:]) - 1
         a["action"] = action_list[1]
         if action_list[1] == "cbr":
-            a["amount"] = int(action_list[2])
+            a["amount"] = _parse_amount(action_list[2])
         elif action_list[1] in ("sm", "sd") and len(action_list) > 2:
             card_string = action_list[2]
             a["cards"] = [card_string[i:i+2] for i in range(0, len(card_string), 2)]
@@ -116,8 +143,10 @@ def _is_training_decision(game_state: GameState, action: dict) -> bool:
     if action['action'] not in ('f', 'cc', 'cbr'):
         return False
     # If this player's hole cards aren't revealed, don't use it as a training
-    # example.
-    if action_player not in game_state.hole_cards:
+    # example. A placeholder deal such as ``d dh p1 ????`` does not count as
+    # revealed.
+    hole_cards = game_state.hole_cards.get(action_player)
+    if not hole_cards or not all(_is_known_card(card) for card in hole_cards):
         return False
     return True
 
@@ -141,6 +170,8 @@ def is_training_player(hand: dict, player: int) -> bool:
             action["type"] == "d"
             and action["action"] == "dh"
             and action["player"] == player
+            and action["cards"]
+            and all(_is_known_card(card) for card in action["cards"])
         ):
             return True
     return False
