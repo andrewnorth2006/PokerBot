@@ -85,6 +85,32 @@ class RevealedHandTests(unittest.TestCase):
         self.assertIsNone(prepare_hand(source))
         self.assertEqual(generate_states(source), [])
 
+    def test_non_nt_hands_fail_even_without_known_cards(self):
+        for variant in ('FT', None):
+            source = obfuscated([])
+            if variant is None:
+                del source['metadata']['variant']
+            else:
+                source['metadata']['variant'] = variant
+            for operation in (prepare_hand, generate_states):
+                with self.subTest(variant=variant, operation=operation.__name__):
+                    with self.assertRaisesRegex(ValueError, 'Only no-limit'):
+                        operation(source)
+
+    def test_prepared_jsonl_requires_explicit_nt_variant(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'selected.jsonl'
+            for variant in ('FT', None):
+                prepared = prepare_hand(obfuscated(['p2 sm QcJc']))
+                if variant is None:
+                    del prepared['metadata']['variant']
+                else:
+                    prepared['metadata']['variant'] = variant
+                path.write_text(json.dumps(prepared) + '\n', encoding='utf-8')
+                with self.subTest(variant=variant):
+                    with self.assertRaisesRegex(ValueError, r'line 1: Only no-limit'):
+                        list(load_prepared_hands(path))
+
     def test_reveal_without_a_decision_is_saved_without_fabricating_labels(self):
         source = hand([
             'd dh p1 ????', 'd dh p2 ????', 'p2 f', 'p1 sm JdJc',

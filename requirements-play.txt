@@ -1,0 +1,2 @@
+-r requirements-training.txt
+pokerkit==0.7.8

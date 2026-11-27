@@ -119,6 +119,25 @@ class PhhParserTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, 'bad.phhs'):
                 parse_hands(raw, 'bad.phhs')
 
+    def test_only_explicit_nt_variant_is_accepted(self):
+        for variant in ('FT', 'PO', 'nt', '', None):
+            with self.subTest(variant=variant):
+                replacement = '' if variant is None else f'variant = {variant!r}'
+                raw = HUMAN.replace("variant = 'NT'", replacement)
+                with self.assertRaisesRegex(ValueError, r'variant.phh.*Only no-limit'):
+                    parse_hand(raw, 'variant.phh')
+                parsed = parse_hand(HUMAN, 'valid.phh')
+                if variant is None:
+                    del parsed['metadata']['variant']
+                else:
+                    parsed['metadata']['variant'] = variant
+                with self.assertRaisesRegex(ValueError, 'Only no-limit'):
+                    validate_hand(parsed)
+
+    def test_variant_is_checked_before_nt_specific_fields(self):
+        with self.assertRaisesRegex(ValueError, 'Only no-limit'):
+            parse_hand("variant = 'FT'\n", 'fixed-limit.phh')
+
     def test_bad_field_types_and_lengths_are_rejected(self):
         cases = [
             HUMAN.replace('[21.50, 121.15]', '[true, 121.15]'),

@@ -18,8 +18,8 @@ PokerState objects → encode_states → numeric inputs and separate labels
 encoded examples → supervised MLP → validation-selected checkpoint → legal action probabilities
 ```
 
-The active workflow runs in memory; saving intermediate hands or states is
-optional future work. See [src/README.md](src/README.md) for the preprocessing
+Small raw-data runs work in memory. Large runs use resumable preparation and
+compressed disk-backed training shards. See [src/README.md](src/README.md) for the preprocessing
 interfaces, eligibility rules, output contract, and training usage.
 
 Preprocessing now validates clockwise betting order, rejects logs ending with
@@ -105,9 +105,39 @@ probabilities = policy.predict(state)  # Current pre-action PokerState.
 ```
 
 The checkpoint restores its own encoder configuration. The robot model supports
-heads-up states; it cannot accept larger tables. This is an inference interface,
-not yet an interactive poker game: playing still needs a game loop and legal bet
-sizing.
+heads-up states; it cannot accept larger tables. Use `src/play.py` to play a
+checkpoint in a complete heads-up terminal game with a fixed legal sizing rule.
+
+### Large datasets and terminal play
+
+See [Training and Play on DGX Spark](docs/TRAINING_AND_PLAY.md) for complete
+commands, memory limits, source selection, resume behavior, and evaluation.
+
+```bash
+# Prepare a selected heads-up no-limit robot folder, initially limited to 40 files.
+.venv/bin/python src/build_dataset.py path/to/2p_nolimit \
+  --profile robot-headsup --max-files 40 --output-dir data/cache/robot-pilot
+
+# Train from disk; only shards/batches are loaded into memory.
+.venv/bin/python src/train_robot.py data/cache/robot-pilot --cache \
+  --output-dir data/training/robot-pilot --device cuda --batch-size 512 --num-workers 2
+
+# Install the optional game engine, then play the selected checkpoint.
+.venv/bin/python -m pip install -r requirements-play.txt
+.venv/bin/python src/play.py data/training/robot-pilot/best.pt --stack-bb 200
+```
+
+Preparation tracks duplicates on disk and commits progress per source file.
+Cached training saves `last.pt` after each epoch for interrupted-run recovery.
+Add `--resume` to the same preparation/training command to resume. Robot cache
+preparation groups recognized ACPC filenames by competition year and run number;
+raw-data training retains its original hand-based splits.
+
+Terminal games alternate positions, reset stacks each hand, and report net big
+blinds. They handle folds, all-ins, showdown and tied pots through PokerKit.
+Actions are `f`, `c`, `r TOTAL`, `a`, and `q`. Use `--benchmark 1000 --opponent
+calling` (or `random`) for automated paired games. The model still predicts only
+action types; bet sizing is a fixed rule, not a learned output.
 
 Parsing requires Python 3.11+ (standard-library `tomllib`). Files may contain a
 single hand or numbered TOML sections such as `[1]`, `[2]`, and so on. Fields can

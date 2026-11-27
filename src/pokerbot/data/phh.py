@@ -116,13 +116,18 @@ def _json_value(value):
     return value
 
 
+def validate_variant(variant: object) -> None:
+    """Require an explicit NT variant at every hand input boundary."""
+    if variant != "NT":
+        raise ValueError(f"Only no-limit Texas hold'em (NT) is supported; received {variant!r}")
+
+
 def _normalize_hand(data: dict, file_path: str | Path, section: str | None) -> dict:
+    validate_variant(data.get("variant"))
     required = {"variant", "antes", "blinds_or_straddles", "min_bet", "starting_stacks", "actions"}
     missing = required.difference(data)
     if missing:
         raise ValueError(f"Missing required fields: {', '.join(sorted(missing))}")
-    if data["variant"] != "NT":
-        raise ValueError("Only no-limit Texas hold'em (NT) is supported")
     if not isinstance(data["starting_stacks"], list) or len(data["starting_stacks"]) < 2:
         raise ValueError("starting_stacks must describe at least two players")
     count = len(data["starting_stacks"])
@@ -212,8 +217,7 @@ def validate_hand(hand: dict) -> bool:
     and betting rules are implemented. Replay validates individual actions.
     """
     metadata = hand.get("metadata") or {}
-    if metadata.get("variant", "NT") != "NT":
-        raise ValueError("Only no-limit Texas hold'em (NT) is supported")
+    validate_variant(metadata.get("variant"))
     count = len(hand.get("starting_stacks", []))
     if count < 2:
         raise ValueError("A hand requires at least two players")

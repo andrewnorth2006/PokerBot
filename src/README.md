@@ -1,10 +1,11 @@
 # Source guide
 
 The preprocessing pipeline produces readable decision states and encoded examples
-in memory. `pokerbot/learning/trainer.py` batches these examples into tensors, trains a discrete
+in memory for small runs, or in disk-backed shards for large runs.
+`pokerbot/learning/trainer.py` batches these examples into tensors, trains a discrete
 action MLP, evaluates it, and saves a checkpoint/report. Importing these modules
-does not process any files or start training. Intermediate dataset persistence
-remains optional future work.
+does not process any files or start training. See
+[Training and Play](../docs/TRAINING_AND_PLAY.md) for the DGX Spark workflow.
 
 ```text
 PHH / PHHS files
@@ -44,6 +45,8 @@ only the dataset requirements and encoder defaults differ.
 
 ```text
 src/
+├── build_dataset.py        # Resumable disk-backed dataset preparation
+├── play.py                 # Terminal games and automated benchmarks
 ├── train_human.py          # Human training command (10-seat default)
 ├── train_robot.py          # Robot training command (2 seats, both holdings known)
 └── pokerbot/
@@ -59,7 +62,11 @@ src/
     │   ├── config.py      # Immutable feature-layout configuration
     │   ├── numeric.py     # Numeric state and target records
     │   └── encoder.py     # Convert readable states into features
+    ├── play/
+    │   ├── environment.py # PokerKit adapter and executable policies
+    │   └── terminal.py    # Interactive play and baseline benchmarks
     └── learning/
+        ├── cache.py       # SQLite deduplication and compressed tensor shards
         ├── dataset.py     # Dataset profiles and whole-hand splits
         ├── trainer.py     # MLP, fitting, metrics, checkpoints, inference
         └── robot.py       # Robot training profile and Python API
@@ -316,12 +323,16 @@ opponents remain present but inactive. For already encoded inputs,
 returns the same output. All-false inference masks return `None`, avoiding an
 undefined softmax. Training never includes these non-decisions as a fourth class.
 
-This initial workflow holds all encoded examples and later their tensors in
-memory. Larger corpora will need caching/streaming. There is no learned feature
-scaler; the existing normalization by big blinds remains unchanged. A bot that
-executes bet/raise still needs a separate legal bet-sizing rule.
+Raw-input training holds examples and tensors in memory. For large corpora,
+`build_dataset.py` creates compressed shards and a completed manifest; pass its
+directory to either trainer with `--cache`. The encoder configuration is restored
+from that cache. Cached runs can recover interrupted training with `--resume`
+and identical options, using the last completed epoch in `last.pt`.
+There is no learned feature scaler; normalization by big blinds is unchanged.
+`play.py` combines the action model with a fixed legal sizing rule.
 
-Run the full test suite (training tests skip when PyTorch is not installed):
+Run the full test suite (training tests require PyTorch; game tests also require
+the dependencies in `requirements-play.txt`):
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
@@ -338,8 +349,8 @@ Run the full test suite (training tests skip when PyTorch is not installed):
 
 Supply one PHH/PHHS file or a deliberately selected folder of heads-up no-limit
 robot files. The local ACPC archive also contains fixed-limit and three-player
-games; do not point this command at the whole archive. Inputs remain in memory,
-so start with a small subset. The standard `train_human.py` command remains the
+games; do not point this command at the whole archive. Raw inputs remain in memory;
+prepare a disk-backed cache for large runs. The standard `train_human.py` command remains the
 human workflow and retains its ten-seat CLI default.
 
 The robot command fixes `max_players=2` (444 features with 20 historical actions)
@@ -367,13 +378,14 @@ probabilities = policy.predict(state)  # Unlabelled heads-up PokerState.
 The wrapper fixes `config` and `dataset_profile`, so do not supply those two
 arguments. Reports record `dataset.profile` and checkpoints record
 `training_options.dataset_profile` as `robot-headsup`. Old checkpoints remain
-loadable. Use the checkpoint path to choose a model at inference; this does not
-add interactive play or bet-size prediction.
+loadable. Use the checkpoint path to choose a model at inference or in `play.py`.
+The neural network does not predict bet sizes.
 
-Splits still use deduplicated source-hand identity. This does not group related
-ACPC seat permutations or repeated deals with different action logs into a
-single split, nor measure generalization to unseen bots. Use these initial runs
-as imitation baselines; match/deal grouping is a separate future improvement.
+Raw-input splits use deduplicated source-hand identity. Robot cache preparation
+defaults to `acpc-run` grouping by year and run number for recognized filenames,
+with whole-file fallback. This keeps recognized seat permutations and matches
+within a group, but is not a guarantee of deal independence for other archive
+conventions or generalization to unseen bots.
 
 ## Current limits
 
@@ -384,8 +396,10 @@ and other unsupported forced-bet layouts are also rejected. Replay reconstructs
 decision states and validates ordinary betting order; it does not settle
 showdown/side-pot payouts or resolve exceptional out-of-turn rulings.
 
-Readable decision states and encoded arrays can optionally be cached for later
-reuse. Neither cache is required for the current training workflow.
+The replay engine does not settle payouts; the separate live-game environment
+uses PokerKit for complete heads-up settlement. Large-dataset preparation is
+single-process and parses one bounded source file at a time. Cached training
+loads one shard per worker. See the training/play guide for limits and commands.
 
 Default preprocessing now deduplicates source hands. Training must still keep
 all decisions from a source hand within the same split: `pokerbot/learning/dataset.py` uses

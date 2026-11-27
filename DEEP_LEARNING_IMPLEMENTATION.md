@@ -220,9 +220,11 @@ decisions contribute more terms to the objective.
 ## 7. Splits, validation, and model selection
 
 [dataset.py](src/pokerbot/learning/dataset.py) deduplicates the complete input corpus
-before assigning each source hand to a split. A SHA-256 hash of the seed and
-`source_hand_key` determines membership. Defaults are approximately 80% train,
-10% validation, and 10% test by hand count.
+before assigning each source hand to a split in raw-input mode. The disk-backed
+cache builder can instead group complete files or recognized ACPC year/run IDs
+before assigning splits. A SHA-256 hash of the seed and source-hand identity
+(or cache group identity) determines membership. Defaults are approximately
+80% train, 10% validation, and 10% test by hand or group count, respectively.
 
 Keeping a hand together prevents closely related decisions from that hand
 appearing in both training and evaluation. The ratios are approximate, and
@@ -265,15 +267,17 @@ Confusion-matrix rows are recorded actions and columns are predicted actions,
 both in `f`, `cc`, `cbr` order. Undefined precision, recall, and F1 are reported
 as zero; support shows whether an action was actually evaluated.
 
-Each successful run writes two main artifacts:
+Each successful run writes two main artifacts (cached runs also save `last.pt`
+with optimizer/RNG state for epoch-boundary recovery):
 
 - **`best.pt`**: network weights, hidden-layer dimensions, encoder configuration,
   action ordering, checkpoint format version, selected epoch, validation metrics,
   and training options. It is an inference checkpoint and does not contain
   optimizer state for resuming training.
-- **`report.json`**: source-hand split identities, class counts, missing training
-  classes, rejected-hand reasons, training options, epoch history, selected epoch,
-  and validation/test metrics.
+- **`report.json`**: split counts, missing training classes, training options,
+  epoch history, selected epoch, and validation/test metrics. Raw-input reports
+  include hand identities and rejection details; cached datasets keep those
+  potentially large diagnostics in `index.sqlite`.
 
 The checkpoint is first written to a temporary file and then replaces the
 previous best checkpoint from that run. Starting a new run refuses to overwrite
@@ -326,7 +330,9 @@ PYTHONPATH=src .venv/bin/python src/train_human.py \
 
 `--skip-invalid` reports unsupported replay/encoding hands and excludes each
 whole hand. Parsing errors and conflicting duplicate identities still stop
-the run. Training examples and tensors are held in memory.
+the run. This raw-input mode holds examples and tensors in memory. For large
+corpora, use `build_dataset.py` followed by training with `--cache`; see
+[Training and Play](docs/TRAINING_AND_PLAY.md).
 
 Device selection defaults to CUDA when available, otherwise CPU. Use
 `--device cpu` or `--device cuda` to select explicitly. The default CPU thread

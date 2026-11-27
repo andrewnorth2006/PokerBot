@@ -53,6 +53,16 @@ def _source(hand: dict) -> dict:
     return {key: metadata.get(key) for key in ('hand_id', 'source_path', 'source_record')}
 
 
+def hand_identity(hand: dict) -> tuple[str, str]:
+    """Return the shared source identity and content fingerprint for deduplication."""
+    metadata = hand.get('metadata') or {}
+    venue, original_id = metadata.get('venue'), metadata.get('source_hand_id')
+    fingerprint = _digest(_payload(hand))
+    if isinstance(venue, str) and venue.strip() and original_id is not None:
+        return 'site:' + _digest([venue.strip().casefold(), str(original_id)]), fingerprint
+    return 'content:' + fingerprint, fingerprint
+
+
 def deduplicate_hands(hands: Iterable[dict], *, report: DeduplicationReport | None = None) -> list[dict]:
     """Keep the first identical copy and retain all file/record references.
 
@@ -70,11 +80,7 @@ def deduplicate_hands(hands: Iterable[dict], *, report: DeduplicationReport | No
         report.input_hands += 1
         metadata = hand.get('metadata') or {}
         venue, original_id = metadata.get('venue'), metadata.get('source_hand_id')
-        fingerprint = _digest(_payload(hand))
-        if isinstance(venue, str) and venue.strip() and original_id is not None:
-            key = 'site:' + _digest([venue.strip().casefold(), str(original_id)])
-        else:
-            key = 'content:' + fingerprint
+        key, fingerprint = hand_identity(hand)
         source = _source(hand)
         if key in seen:
             previous_fingerprint, previous = seen[key]

@@ -1,6 +1,7 @@
 """Train discrete poker actions: PYTHONPATH=src .venv/bin/python src/train_human.py --help."""
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -15,6 +16,7 @@ from pokerbot.encoding.config import DEFAULT_ENCODING_CONFIG, EncodingConfig
 from pokerbot.data.pipeline import validate_encoded_examples, validate_encoded_states
 from pokerbot.game.state import PokerState
 from pokerbot.learning.dataset import DATASET_PROFILES, SPLITS, load_training_data, validate_split_fractions
+from pokerbot.learning.cache import atomic_json, cache_loaders, read_cache
 
 
 CHECKPOINT_VERSION = 1
@@ -184,10 +186,15 @@ def run_training(
     seed: int = 42, validation_fraction: float = 0.1, test_fraction: float = 0.1,
     patience: int = 5, skip_invalid: bool = False, device: str = 'auto', num_threads: int = 4,
     dataset_profile: str = 'standard',
+    cache: bool = False, resume: bool = False, num_workers: int = 0,
 ) -> dict:
     """Select by validation loss, then evaluate the best model on test once."""
     if epochs <= 0 or batch_size <= 0 or patience <= 0 or num_threads <= 0:
         raise ValueError('Epochs, batch size, patience, and thread count must be positive')
+    if num_workers < 0 or (resume and not cache):
+        raise ValueError('Workers must be nonnegative; resume requires a prepared cache')
+    if not cache and num_workers:
+        raise ValueError('--num-workers requires a prepared cache')
     if not math.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError('Learning rate must be finite and positive')
     if not hidden_dims or any(type(n) is not int or n <= 0 for n in hidden_dims):
@@ -199,8 +206,11 @@ def run_training(
         raise ValueError('Robot heads-up training requires max_players=2')
     output_dir = Path(output_dir)
     checkpoint_path, report_path = output_dir / 'best.pt', output_dir / 'report.json'
-    for path in (checkpoint_path, report_path):
-        if path.exists() or path.resolve() == Path(source).resolve():
+    resume_path = output_dir / 'last.pt'
+    if resume and (not resume_path.is_file() or report_path.exists()):
+        raise ValueError('Resume requires an interrupted cached run with last.pt and no completed report.json')
+    for path in (checkpoint_path, report_path, resume_path):
+        if (path.exists() and not resume) or path.resolve() == Path(source).resolve():
             raise ValueError(f'Refusing to overwrite {path}; choose a new output directory')
     selected_device = torch.device('cuda' if torch.cuda.is_available() else 'cpu') if device == 'auto' else torch.device(device)
     if selected_device.type == 'cuda' and not torch.cuda.is_available():
@@ -212,34 +222,66 @@ def run_training(
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
 
-    data = load_training_data(source, config=config, seed=seed, validation_fraction=validation_fraction,
-                              test_fraction=test_fraction, skip_invalid=skip_invalid,
-                              dataset_profile=dataset_profile)
+    manifest_digest = None
+    if cache:
+        manifest = read_cache(source, config=config, dataset_profile=dataset_profile)
+        manifest_digest = hashlib.sha256((Path(source) / 'manifest.json').read_bytes()).hexdigest()
+        dataset_report = manifest['dataset']
+        loaders = cache_loaders(source, manifest, batch_size=batch_size, seed=seed, num_workers=num_workers)
+    else:
+        data = load_training_data(source, config=config, seed=seed, validation_fraction=validation_fraction,
+                                  test_fraction=test_fraction, skip_invalid=skip_invalid,
+                                  dataset_profile=dataset_profile)
+        dataset_report = data.report
+        loaders = {split: make_loader(data.examples[split], config, batch_size,
+                                      shuffle=split == 'train', seed=seed) for split in SPLITS}
+        data.examples.clear()
     for split in SPLITS:
-        stats = data.report['splits'][split]
+        stats = dataset_report['splits'][split]
         print(f'{split}: {stats["hand_count"]} hands, {stats["decision_count"]} decisions; '
               f'actions={stats["action_counts"]}', flush=True)
-    print(f'Rejected hands: {len(data.report["skipped_hands"])}; '
-          f'without examples: {data.report["hands_without_examples"]}; device: {selected_device}', flush=True)
-    if data.report['missing_training_actions']:
-        missing = ', '.join(data.report['missing_training_actions'])
+    rejected = dataset_report.get('skipped_hand_count', len(dataset_report.get('skipped_hands', [])))
+    print(f'Rejected hands: {rejected}; '
+          f'without examples: {dataset_report["hands_without_examples"]}; device: {selected_device}', flush=True)
+    if dataset_report['missing_training_actions']:
+        missing = ', '.join(dataset_report['missing_training_actions'])
         print(f'Warning: no training examples for {missing}; '
               'these actions have no positive examples to learn from.', flush=True)
-    loaders = {split: make_loader(data.examples[split], config, batch_size,
-                                  shuffle=split == 'train', seed=seed) for split in SPLITS}
-    # TensorDataset owns the data now; release the larger Python feature lists.
-    data.examples.clear()
     model = MLP(config.feature_count, hidden_dims).to(selected_device)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     output_dir.mkdir(parents=True, exist_ok=True)
     training_options = {'dataset_profile': dataset_profile,
+                        'cache_manifest_sha256': manifest_digest, 'num_workers': num_workers,
                         'epochs': epochs, 'batch_size': batch_size, 'learning_rate': learning_rate,
                         'hidden_dims': list(hidden_dims), 'seed': seed, 'patience': patience,
                         'device': str(selected_device), 'num_threads': num_threads,
-                        'split': data.report['split'], 'torch_version': str(torch.__version__)}
+                        'split': dataset_report['split'], 'torch_version': str(torch.__version__)}
     history = []
     best_loss, best_epoch, best_validation = math.inf, 0, None
-    for epoch in range(1, epochs + 1):
+    start_epoch = 1
+    if resume:
+        saved = torch.load(resume_path, map_location='cpu', weights_only=True)
+        if (saved.get('resume_version') != 1 or saved['training_options'] != training_options
+                or saved['encoding_config'] != config.to_dict()):
+            raise ValueError('Resume requires the original cache, encoding, and training options')
+        model.load_state_dict(saved['model_state_dict'])
+        optimizer.load_state_dict(saved['optimizer_state_dict'])
+        torch.set_rng_state(saved['torch_rng'])
+        if saved['cuda_rng'] is not None:
+            torch.cuda.set_rng_state_all(saved['cuda_rng'])
+        history = saved['history']
+        best_epoch, best_validation = saved['best_checkpoint']['epoch'], saved['best_checkpoint']['validation']
+        best_loss = best_validation['loss']
+        # Repair a best.pt that was updated just before an interrupted epoch commit.
+        temporary = checkpoint_path.with_suffix('.tmp')
+        torch.save(saved['best_checkpoint'], temporary)
+        temporary.replace(checkpoint_path)
+        start_epoch = saved['epoch'] + 1
+    for epoch in range(start_epoch, epochs + 1):
+        if history and history[-1]['epoch'] - best_epoch >= patience:
+            break
+        if cache:
+            loaders['train'].dataset.set_epoch(epoch)
         loss = train_epoch(model, loaders['train'], optimizer, selected_device)
         validation = evaluate(model, loaders['validation'], selected_device)
         history.append({'epoch': epoch, 'train_loss': loss, 'validation': validation})
@@ -250,16 +292,26 @@ def run_training(
             best_loss, best_epoch, best_validation = validation['loss'], epoch, validation
             save_checkpoint(checkpoint_path, model, config, epoch=epoch,
                             validation=validation, training_options=training_options)
+        if cache:
+            saved = {'resume_version': 1, 'epoch': epoch, 'training_options': training_options,
+                     'encoding_config': config.to_dict(), 'model_state_dict': model.state_dict(),
+                     'optimizer_state_dict': optimizer.state_dict(), 'history': history,
+                     'torch_rng': torch.get_rng_state(),
+                     'cuda_rng': torch.cuda.get_rng_state_all() if selected_device.type == 'cuda' else None,
+                     'best_checkpoint': torch.load(checkpoint_path, map_location='cpu', weights_only=True)}
+            temporary = resume_path.with_suffix('.tmp')
+            torch.save(saved, temporary)
+            temporary.replace(resume_path)
         if epoch - best_epoch >= patience:
             print(f'Early stopping after {patience} epochs without validation improvement.', flush=True)
             break
 
     policy = load_policy(checkpoint_path, device=selected_device)
     test = evaluate(policy.model, loaders['test'], selected_device)
-    report = {'dataset': data.report, 'training': training_options, 'history': history,
+    report = {'dataset': dataset_report, 'training': training_options, 'history': history,
               'best_epoch': best_epoch, 'epochs_trained': len(history), 'validation': best_validation,
               'test': test, 'checkpoint': str(checkpoint_path.resolve())}
-    report_path.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
+    atomic_json(report_path, report)
     print(f'Best epoch: {best_epoch}; test_loss={test["loss"]:.4f}, '
           f'test_accuracy={test["accuracy"]:.3f}\nCheckpoint: {checkpoint_path}\nReport: {report_path}', flush=True)
     return report
@@ -277,8 +329,11 @@ def main(argv: list[str] | None = None, *, dataset_profile: str = 'standard') ->
     if robot:
         parser.set_defaults(max_players=2)
     else:
-        parser.add_argument('--max-players', type=int, default=10, help='Default: 10 for the human corpus')
-    parser.add_argument('--history-length', type=int, default=DEFAULT_ENCODING_CONFIG.history_length)
+        parser.add_argument('--max-players', type=int, help='Default: 10 for raw human data; saved layout for caches')
+    parser.add_argument('--history-length', type=int, help='Default: 20 for raw data; saved layout for caches')
+    parser.add_argument('--cache', action='store_true', help='Read source as a prepared disk-backed cache')
+    parser.add_argument('--resume', action='store_true', help='Resume an interrupted cached run at the last completed epoch')
+    parser.add_argument('--num-workers', type=int, default=0, help='Cache loading workers; each holds at most one shard')
     parser.add_argument('--epochs', type=int, default=20)
     parser.add_argument('--batch-size', type=int, default=64)
     parser.add_argument('--learning-rate', type=float, default=1e-3)
@@ -292,14 +347,25 @@ def main(argv: list[str] | None = None, *, dataset_profile: str = 'standard') ->
     parser.add_argument('--num-threads', type=int, default=4)
     args = parser.parse_args(argv)
     try:
-        config = EncodingConfig(max_players=args.max_players, history_length=args.history_length)
+        if args.cache:
+            manifest = read_cache(args.source, dataset_profile=dataset_profile)
+            config = EncodingConfig(**manifest['dataset']['encoding_config'])
+            if ((args.max_players is not None and args.max_players != config.max_players)
+                    or (args.history_length is not None and args.history_length != config.history_length)):
+                raise ValueError('Explicit encoder options conflict with the prepared cache')
+            if args.skip_invalid or args.validation_fraction != .1 or args.test_fraction != .1:
+                raise ValueError('Cache eligibility and split fractions are fixed during preparation')
+        else:
+            config = EncodingConfig(max_players=10 if args.max_players is None else args.max_players,
+                                    history_length=20 if args.history_length is None else args.history_length)
         run_training(args.source, args.output_dir, config=config, epochs=args.epochs,
                      batch_size=args.batch_size, learning_rate=args.learning_rate,
                      hidden_dims=tuple(args.hidden_dims), seed=args.seed,
                      validation_fraction=args.validation_fraction, test_fraction=args.test_fraction,
                      patience=args.patience, skip_invalid=args.skip_invalid, device=args.device,
-                     num_threads=args.num_threads, dataset_profile=dataset_profile)
-    except ValueError as exc:
+                     num_threads=args.num_threads, dataset_profile=dataset_profile,
+                     cache=args.cache, resume=args.resume, num_workers=args.num_workers)
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
 
 

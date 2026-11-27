@@ -50,6 +50,18 @@ class TrainingData:
     report: dict
 
 
+def encode_hand(hand: dict, config: EncodingConfig, dataset_profile: str):
+    """Apply identical eligibility checks for in-memory and disk-backed training."""
+    if dataset_profile not in DATASET_PROFILES:
+        raise ValueError(f'Unknown dataset profile: {dataset_profile}')
+    if dataset_profile == 'robot-headsup':
+        if config.max_players != 2 or len(hand['starting_stacks']) != 2:
+            raise ValueError('Robot heads-up training requires exactly two players')
+        if not all(recover_hole_cards(hand)):
+            raise ValueError('Robot heads-up training requires known hole cards for both players')
+    return encode_states(generate_states(hand), config=config)
+
+
 def load_training_data(
     source: str | Path, *, config: EncodingConfig, seed: int = 42,
     validation_fraction: float = 0.1, test_fraction: float = 0.1,
@@ -78,12 +90,7 @@ def load_training_data(
         split = hand_split(key, seed=seed, validation_fraction=validation_fraction,
                            test_fraction=test_fraction)
         try:
-            if dataset_profile == 'robot-headsup':
-                if len(hand['starting_stacks']) != 2:
-                    raise ValueError('Robot heads-up training requires exactly two players')
-                if not all(recover_hole_cards(hand)):
-                    raise ValueError('Robot heads-up training requires known hole cards for both players')
-            encoded = encode_states(generate_states(hand), config=config)
+            encoded = encode_hand(hand, config, dataset_profile)
         except ValueError as exc:
             if not skip_invalid:
                 raise

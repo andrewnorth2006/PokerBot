@@ -1,0 +1,157 @@
+"""Disk-backed preparation, duplicate safety, worker coverage, and training resume."""
+
+from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from test_training_robot import CONFIG, robot_record, write_robots
+from pokerbot.learning.cache import build_cache, cache_loaders, read_cache, split_group
+from pokerbot.learning.dataset import load_training_data
+from pokerbot.learning.trainer import load_policy, run_training, train_epoch
+from pokerbot.learning.robot import main as robot_main
+from pokerbot.encoding.config import EncodingConfig
+
+
+def prepared(source, output, **options):
+    return build_cache(source, output, config=CONFIG, dataset_profile='robot-headsup',
+                       shard_size=16, num_threads=1, **options)
+
+
+class CacheTests(unittest.TestCase):
+    def test_cache_matches_in_memory_examples_and_workers_do_not_duplicate(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'hands.phhs'
+            write_robots(source, extras=[robot_record(0)])
+            manifest = prepared(source, root / 'cache')
+            expected = load_training_data(source, config=CONFIG, dataset_profile='robot-headsup')
+            self.assertEqual(manifest['dataset']['deduplication']['duplicate_count'], 1)
+            for workers in (0, 2):
+                loaders = cache_loaders(root / 'cache', manifest, batch_size=7, num_workers=workers)
+                for split, loader in loaders.items():
+                    actual = Counter()
+                    for features, actions, masks in loader:
+                        for feature, action, mask in zip(features, actions, masks):
+                            actual[(tuple(feature.tolist()), int(action), tuple(mask.tolist()))] += 1
+                    wanted = Counter((tuple(e.state.features), e.target.action, tuple(e.state.legal_action_mask))
+                                     for e in expected.examples[split])
+                    # Fixture amounts are exactly representable as float32.
+                    self.assertEqual(actual, wanted)
+            with self.assertRaisesRegex(ValueError, 'EncodingConfig'):
+                read_cache(root / 'cache', config=EncodingConfig())
+            with self.assertRaisesRegex(ValueError, 'profile'):
+                read_cache(root / 'cache', dataset_profile='standard')
+
+    def test_late_conflict_never_publishes_and_resume_keeps_committed_files(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            write_robots(source / 'a.phhs')
+            conflict = source / 'z.phh'
+            conflict.write_text(robot_record(0, ['d dh p1 AdTd', 'd dh p2 7c2d', 'p2 f']))
+            cache = root / 'cache'
+            with self.assertRaisesRegex(ValueError, 'Conflicting copies'):
+                prepared(source, cache)
+            self.assertFalse((cache / 'manifest.json').exists())
+            with self.assertRaisesRegex(ValueError, 'completed manifest'):
+                read_cache(cache)
+            committed = set(cache.glob('*.pt.gz'))
+            self.assertTrue(committed)
+            conflict.write_text(robot_record(0))
+            manifest = prepared(source, cache, resume=True)
+            self.assertEqual(set(cache.glob('*.pt.gz')), committed)
+            self.assertEqual(manifest['dataset']['deduplication']['unique_hands'], 60)
+            self.assertEqual(manifest['dataset']['deduplication']['duplicate_count'], 1)
+            with sqlite3.connect(cache / 'index.sqlite') as db:
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM files').fetchone()[0], 2)
+            with self.assertRaisesRegex(ValueError, 'already complete'):
+                prepared(source, cache, resume=True)
+
+    def test_acpc_grouping_unites_permutations_and_opponents_with_same_run(self):
+        root = Path('/raw')
+        first = root / '2012-2p-nolimit.a.b.run-37.perm-0.phhs'
+        second = root / '2012-2p-nolimit.c.d.run-37.perm-1.phhs'
+        self.assertEqual(split_group(first, root, 'one', 'acpc-run'),
+                         split_group(second, root, 'two', 'acpc-run'))
+        third = root / '2013-2p-nolimit.a.b.run-37.perm-0.phhs'
+        self.assertNotEqual(split_group(first, root, 'one', 'acpc-run'),
+                            split_group(third, root, 'two', 'acpc-run'))
+
+    def test_file_limit_does_not_read_later_inputs(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            write_robots(source / 'a.phhs')
+            (source / 'z.phh').write_text('invalid input should not be read')
+            manifest = prepared(source, root / 'cache', max_files=1)
+            self.assertEqual(manifest['dataset']['source_file_count'], 1)
+
+    def test_resume_rejects_changed_source_and_options(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            write_robots(source / 'a.phhs')
+            (source / 'z.phh').write_text('bad TOML')
+            cache = root / 'cache'
+            with self.assertRaises(ValueError):
+                prepared(source, cache)
+            with self.assertRaisesRegex(ValueError, 'Resume options differ'):
+                prepared(source, cache, resume=True, seed=123)
+            with (source / 'a.phhs').open('a') as stream:
+                stream.write('\n# changed\n')
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                prepared(source, cache, resume=True)
+
+    def test_interrupted_training_resumes_identically_to_uninterrupted_cpu_run(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw.phhs'
+            write_robots(source)
+            prepared(source, root / 'cache')
+            options = dict(config=CONFIG, dataset_profile='robot-headsup', cache=True,
+                           epochs=3, hidden_dims=(8,), batch_size=16, device='cpu', num_threads=1)
+            reference = run_training(root / 'cache', root / 'reference', **options)
+            calls = 0
+            def interrupt_after_one(*args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise RuntimeError('simulated interruption')
+                return train_epoch(*args, **kwargs)
+            with patch('pokerbot.learning.trainer.train_epoch', side_effect=interrupt_after_one):
+                with self.assertRaisesRegex(RuntimeError, 'simulated interruption'):
+                    run_training(root / 'cache', root / 'resumed', **options)
+            self.assertTrue((root / 'resumed/last.pt').exists())
+            resumed = run_training(root / 'cache', root / 'resumed', resume=True, **options)
+            self.assertEqual(reference['history'], resumed['history'])
+            self.assertEqual(reference['test'], resumed['test'])
+            self.assertEqual(load_policy(resumed['checkpoint']).config, CONFIG)
+            with self.assertRaisesRegex(ValueError, 'interrupted cached run'):
+                run_training(root / 'cache', root / 'resumed', resume=True, **options)
+
+    def test_cli_restores_cache_layout_and_missing_shards_fail(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw.phhs'
+            write_robots(source)
+            config = EncodingConfig(max_players=2, history_length=2)
+            manifest = build_cache(source, root / 'cache', config=config, dataset_profile='robot-headsup', num_threads=1)
+            robot_main([str(root / 'cache'), '--cache', '--output-dir', str(root / 'run'),
+                        '--epochs', '1', '--hidden-dims', '8', '--device', 'cpu', '--num-threads', '1'])
+            self.assertEqual(load_policy(root / 'run/best.pt').config, config)
+            (root / 'cache' / manifest['shards'][0]['file']).unlink()
+            with self.assertRaisesRegex(ValueError, 'missing cache shard'):
+                read_cache(root / 'cache')
+
+
+if __name__ == '__main__':
+    unittest.main()

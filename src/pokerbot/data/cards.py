@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from pokerbot.data.phh import load_hands
+from pokerbot.data.phh import load_hands, validate_variant
 
 
 def recover_hole_cards(hand: dict) -> list[list[str] | None]:
@@ -17,6 +17,7 @@ def recover_hole_cards(hand: dict) -> list[list[str] | None]:
     explicitly, including collisions with the eventual board. This is an
     offline reconstruction; the complete mapping must never become features.
     """
+    validate_variant((hand.get('metadata') or {}).get('variant'))
     count = len(hand['starting_stacks'])
     observed = [set() for _ in range(count)]
     board = []
