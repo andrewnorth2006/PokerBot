@@ -135,6 +135,90 @@ Keep the test set for final evaluation, rather than selecting experiments from
 test scores. Training still learns observed actions, not optimal play or expected
 profit. Improving data coverage precedes increasing network size.
 
+### Tune model and training parameters
+
+Set parameters on the command line when running `src/train_robot.py` or
+`src/train_human.py`; both use the same training options. You do not need to edit
+Python files for ordinary experiments. List the available options with:
+
+```bash
+.venv/bin/python src/train_robot.py --help
+.venv/bin/python src/train_human.py --help
+```
+
+These are the actual CLI defaults, which differ from some pilot commands above:
+
+| Option | Default | What it controls |
+| --- | --- | --- |
+| `--hidden-dims` | `256 128` | Hidden-layer widths, one number per layer. `512 256 128` creates three hidden layers. Larger networks need more compute and can overfit. |
+| `--learning-rate` | `0.001` | Adam optimizer step size. For example, `0.0003` makes smaller updates. |
+| `--batch-size` | `64` | Maximum examples per optimizer update. Larger batches use more memory; shard boundaries can produce smaller batches. |
+| `--epochs` | `20` | Maximum passes through the training split. The same model keeps learning across shards and epochs. |
+| `--patience` | `5` | Stop after this many epochs without a new lowest validation loss. |
+| `--seed` | `42` | Model initialization and training shuffle randomness. With `--cache`, this does not change the saved dataset splits. |
+| `--device` | `auto` | Use `cuda`, `cpu`, or automatic CUDA selection when available. |
+| `--num-workers` | `0` | Cache-loading worker processes. Only supported with `--cache`; more workers increase memory use. |
+| `--num-threads` | `4` | PyTorch CPU thread count in the training process. |
+
+For example, reuse the robot cache to train a larger network with a lower learning
+rate and a separate output directory:
+
+```bash
+.venv/bin/python src/train_robot.py data/cache/robot-pilot --cache \
+  --output-dir data/training/robot-larger-lr0003 \
+  --hidden-dims 512 256 128 --learning-rate 0.0003 \
+  --batch-size 512 --epochs 40 --patience 8 \
+  --seed 42 --device cuda --num-workers 2 --num-threads 4
+```
+
+For human training, use `src/train_human.py`, the human cache, and a separate human
+output directory. Each new run starts with fresh weights. Changing output folders
+does not continue the previous model. `--resume` only restores an interrupted
+cached run with its original cache and training options; continuing a completed
+model on another cache is not implemented.
+
+For comparisons, keep the cache and seed fixed and change one parameter at a
+time. Compare validation loss and per-action metrics in each `report.json`, then
+check playing behavior. The report records the training settings and epoch
+history; `best.pt` contains the model selected by lowest validation loss, which
+may be from an earlier epoch than the last one. Training reads the cache without
+deleting it, so these experiments can reuse the same cached files.
+
+### Parameters that require a new cache
+
+Set these on `src/build_dataset.py` before training. A completed cache fixes its
+feature layout, selected data, and train/validation/test membership:
+
+| Preparation option | Default | Effect |
+| --- | --- | --- |
+| `--profile` | `robot-headsup` | Select robot eligibility or `standard` for human data. Keep separate cache folders. |
+| `--max-players` | `2` for robot; `10` for standard | Seat capacity in the encoding. Robot training requires two seats. |
+| `--history-length` | `20` | Number of past actions represented in each input. Changing this changes the input width. |
+| `--split-by` | `acpc-run` for robot; `hand` for standard | Group related examples before assigning splits; `file` is also available. |
+| `--validation-fraction`, `--test-fraction` | `0.1` each | Fractions assigned to validation and test, approximately by the chosen grouping. |
+| `--seed` | `42` | Seed used to assign dataset splits during preparation. |
+| `--shard-size` | `4096` | Maximum decisions per compressed shard; affects loading and memory use. |
+
+Use a new cache output directory when changing these options or the source data.
+Cached training restores the encoder configuration automatically; passing a
+conflicting history length or seat capacity fails. Split and eligibility options
+belong on the cache-building command, not the cached training command.
+
+### Where to edit the implementation
+
+For changes beyond the command-line options:
+
+- [trainer.py](../src/pokerbot/learning/trainer.py): `MLP` defines the Linear/ReLU
+  network, `run_training` constructs Adam, and `main` defines CLI defaults.
+  Dropout, weight decay, and learning-rate schedules have no CLI options yet.
+- [config.py](../src/pokerbot/encoding/config.py) and
+  [encoder.py](../src/pokerbot/encoding/encoder.py): feature layout and encoding.
+  Changes to the feature representation require rebuilding caches and training
+  compatible models.
+- [environment.py](../src/pokerbot/play/environment.py): executable action
+  selection and the fixed bet-sizing rule. These control how predictions become
+  poker actions; the model still does not learn bet sizes.
+
 ## Human datasets
 
 ```bash
@@ -168,6 +252,12 @@ The terminal supports `f` (fold), `c` (check/call), `r TOTAL` (raise-to chips),
 Blinds are 1/2 chips. Starting stacks reset each hand and positions alternate;
 results accumulate in big blinds. Use the stack depth appropriate to the model's
 training data. The robot ACPC example above has 200 BB starting stacks.
+
+Use `src/play.py --help` to see play settings. `--hands` defaults to 20,
+`--stack-bb` to 100, `--seed` to 42, and `--device` to `cpu` (`cuda` is also
+available). These change the session, not the saved model weights. Select a
+different trained experiment by passing its `best.pt` path. Automated sessions
+use `--benchmark HANDS` and `--opponent calling` or `random`.
 
 PokerKit supplies dealing rules, legal bets, all-in runouts, showdown evaluation,
 uncalled-chip returns, ties, and payout settlement. See its
