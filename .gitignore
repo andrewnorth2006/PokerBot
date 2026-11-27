@@ -5,7 +5,8 @@ __pycache__/
 zenodo/
 zendo/
 data/processed/
-data/training/
 data/cache/
 data/sessions/
 3p-hands
+poker-hand-histories.zip
+.venv/
