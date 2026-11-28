@@ -17,7 +17,7 @@ Plain HTML, one stylesheet and a few small ES modules. No build step, no framewo
 | `ethics.html` | Ethics and responsible use |
 | `demo.html` | Planned web demo (placeholder) and terminal play |
 | `team.html` | Members, course details, links |
-| `assets/style.css` | All styles (light/dark, reduced motion, print) |
+| `assets/style.css` | All styles: dark felt theme matching the web app in `app/` (one system sans font stack, mono for code), reduced motion, light print styles |
 | `assets/favicon.svg` | Site icon |
 | `assets/js/main.js` | Entry module on every page: adds the `js` class, progress bar, scroll reveal, key-fact count-up, and loads the page widgets below with dynamic `import()` |
 | `assets/js/reveal.js` | Scroll reveal, reading-progress bar, count-up |
