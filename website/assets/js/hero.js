@@ -4,17 +4,18 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { SUIT_PATHS, isRed } from './suits.js';
 
+// Felt palette shared with the site and the web app.
 const PALETTE = {
-  bg: 0x0d2219,
-  felt: 0x1e5a43,
-  feltLine: 0x3d7a60,
-  rim: 0x24170f,
-  paper: '#f7f5ef',
-  ink: '#1c211e',
-  red: '#b3261e',
-  green: '#1e4d3b',
-  amber: '#d9a93a',
-  mint: '#7fc3a2',
+  bg: 0x0c1c16,
+  felt: 0x1d5a40,
+  feltLine: 0x8a7434,
+  rim: 0x1a1410,
+  paper: '#fbfaf6',
+  ink: '#1b1f24',
+  red: '#c0262d',
+  green: '#1d5a40',
+  amber: '#e3b448',
+  mint: '#2a9d8f',
 };
 
 const CARD_W = 0.92;
@@ -44,11 +45,11 @@ export function mountHero(root) {
   camera.position.set(0, 7.2, 9.6);
   camera.lookAt(0, 0, 0.4);
 
-  scene.add(new THREE.HemisphereLight(0xf3efe2, 0x0b1d15, 1.1));
+  scene.add(new THREE.HemisphereLight(0xf1f4ee, 0x0a1612, 1.1));
   const key = new THREE.DirectionalLight(0xfff1dc, 2.1);
   key.position.set(3, 9, 5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x7fc3a2, 0.9);
+  const rim = new THREE.DirectionalLight(0x8fd3c4, 0.9);
   rim.position.set(-5, 3, -7);
   scene.add(rim);
 
@@ -338,7 +339,7 @@ function drawCardFace(code) {
   ctx.fillStyle = PALETTE.paper;
   roundRect(ctx, 0, 0, 256, 359, 22);
   ctx.fill();
-  ctx.strokeStyle = '#d8d3c6';
+  ctx.strokeStyle = '#dedbd2';
   ctx.lineWidth = 4;
   roundRect(ctx, 2, 2, 252, 355, 20);
   ctx.stroke();
@@ -369,7 +370,7 @@ function drawCardBack() {
   ctx.save();
   roundRect(ctx, 14, 14, 228, 331, 12);
   ctx.clip();
-  ctx.strokeStyle = 'rgba(127, 195, 162, 0.45)';
+  ctx.strokeStyle = 'rgba(143, 224, 181, 0.32)';
   ctx.lineWidth = 3;
   for (let i = -400; i < 400; i += 26) {
     ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 359, 359); ctx.stroke();

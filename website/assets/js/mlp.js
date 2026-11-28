@@ -60,7 +60,7 @@ export function mountMlp(root, { reducedMotion }) {
   const outputNodes = [];
   LAYERS.forEach((layer, li) => {
     nodePos[li].forEach((p, i) => {
-      const c = el('circle', { cx: p.x, cy: p.y, r: li === 3 ? 13 : 8, class: li === 3 ? 'mlp-node mlp-node--out' : 'mlp-node' }, gNodes);
+      const c = el('circle', { cx: p.x, cy: p.y, r: li === 3 ? 13 : 8, class: li === 3 ? `mlp-node mlp-node--out mlp-node--a${i}` : 'mlp-node' }, gNodes);
       if (li === 3) outputNodes.push(c);
       if (li === 3) {
         const t = el('text', { x: p.x + 22, y: p.y + 5, class: 'mlp-out-label' }, gNodes);

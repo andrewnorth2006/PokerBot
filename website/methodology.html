@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Methodology | Poker AI Bot</title>
   <meta name="description" content="Preprocessing, the 644-feature encoding, the MLP, legal-action masking, training, evaluation and inference.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script type="module" src="assets/js/main.js"></script>
@@ -35,9 +34,13 @@
   <main id="main" tabindex="-1">
 <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><symbol id="suit-c" viewBox="0 0 100 100"><path d="M50 4a21 21 0 0 1 17.6 32.5A21 21 0 1 1 55 64q2 22 15 32H30q13-10 15-32a21 21 0 1 1-12.6-27.5A21 21 0 0 1 50 4z"/></symbol><symbol id="suit-d" viewBox="0 0 100 100"><path d="M50 2 88 50 50 98 12 50z"/></symbol><symbol id="suit-h" viewBox="0 0 100 100"><path d="M50 92C22 72 4 56 4 33 4 16 16 6 30 6c9 0 16 5 20 12 4-7 11-12 20-12 14 0 26 10 26 27 0 23-18 39-46 59z"/></symbol><symbol id="suit-s" viewBox="0 0 100 100"><path d="M50 4C60 22 96 38 96 62c0 15-11 24-24 24-8 0-14-4-18-9q2 13 14 19H32q12-6 14-19c-4 5-10 9-18 9C15 86 4 77 4 62 4 38 40 22 50 4z"/></symbol></svg>
 <div class="container">
+  <header class="page-head">
   <p class="eyebrow">Methodology</p>
   <h1>From game state to action probabilities</h1>
   <p class="lede">Each decision is encoded as a fixed-length vector, passed through a small feedforward network, and turned into probabilities over the actions the rules allow.</p>
+  </header>
+
+  <div class="doc-layout">
 
   <nav class="toc" aria-labelledby="toc-heading">
     <h2 id="toc-heading">On this page</h2>
@@ -52,6 +55,8 @@
       <li><a href="#code">Code reference</a></li>
     </ol>
   </nav>
+
+  <div class="doc-main">
 
   <section aria-labelledby="preprocessing">
     <h2 id="preprocessing">1. Preprocessing</h2>
@@ -87,7 +92,7 @@
     </div>
 
     <h3 id="conventions">Conventions</h3>
-    <ul>
+    <ul class="card-list">
       <li><strong>Cards.</strong> Card index = 4 &times; rank index + suit index, with ranks ordered 2 to 9, T, J, Q, K, A and suits ordered clubs, diamonds, hearts, spades. So 2c = 0, 2s = 3 and As = 51.</li>
       <li><strong>Seats.</strong> Seats are ordered clockwise starting at the acting player. Unused seats are zero-padded. A table with more than 10 seats is rejected, not truncated.</li>
       <li><strong>Chips.</strong> All chip amounts are divided by the hand's original big blind. No other scaling is applied.</li>
@@ -173,18 +178,26 @@
 
   <section aria-labelledby="model">
     <h2 id="model">3. Model</h2>
+    <div class="split split--even">
+      <div>
     <p>A feedforward multilayer perceptron (MLP) in PyTorch:</p>
+    <p>The network has 198,403 trainable parameters. The betting history is flattened into the input vector. There is no recurrent state, attention, card embedding, dropout or batch normalization.</p>
+      </div>
     <pre><code>644 inputs
   &rarr; Linear(644, 256) &rarr; ReLU
   &rarr; Linear(256, 128) &rarr; ReLU
   &rarr; Linear(128, 3)
   &rarr; 3 logits: [fold, check/call, bet/raise]</code></pre>
-    <p>The network has 198,403 trainable parameters. The betting history is flattened into the input vector. There is no recurrent state, attention, card embedding, dropout or batch normalization.</p>
+    </div>
   </section>
 
   <section aria-labelledby="masking">
     <h2 id="masking">4. Legal-action masking</h2>
+    <div class="split split--even">
+      <div>
     <p>Before the softmax, the logits of illegal actions are replaced by negative infinity. Illegal actions therefore get probability exactly 0, and the legal probabilities sum to 1. The same masking is used in training, validation, testing and inference, so the network cannot override the rules of the game.</p>
+    <p>If no action is legal, inference returns <code>None</code>.</p>
+      </div>
     <div class="table-wrap" role="region" aria-labelledby="mask-caption" tabindex="0">
       <table>
         <caption id="mask-caption">Illustrative example from the repository documentation</caption>
@@ -196,7 +209,7 @@
         </tbody>
       </table>
     </div>
-    <p>If no action is legal, inference returns <code>None</code>.</p>
+    </div>
 
     <h3 id="mlp-demo">Interactive: the network and masked softmax</h3>
     <div class="mlp widget" data-mlp hidden>
@@ -242,7 +255,8 @@
   <section aria-labelledby="training">
     <h2 id="training">5. Training</h2>
     <p>The loss is cross-entropy on the masked logits, with the recorded action as the label.</p>
-    <dl class="kv">
+    <div class="split split--even">
+    <dl class="kv panel">
       <dt>Optimizer</dt><dd>Adam, learning rate 0.001</dd>
       <dt>Batch size</dt><dd>64</dd>
       <dt>Epochs</dt><dd>at most 20</dd>
@@ -252,23 +266,28 @@
       <dt>Model selection</dt><dd>the checkpoint with the lowest <strong>validation loss</strong> (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
+      <div>
     <p>To reproduce, from the repository root:</p>
     <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
   real_data/phh-dataset/data/human_hands \
   --output-dir data/training/run1 \
   --epochs 20 --batch-size 64 --learning-rate 0.001 \
   --hidden-dims 256 128 --seed 42 --skip-invalid</code></pre>
+      </div>
+    </div>
   </section>
 
-  <section aria-labelledby="evaluation">
+  <div class="row grid-2">
+  <section class="panel" aria-labelledby="evaluation">
     <h2 id="evaluation">6. Evaluation</h2>
     <p>Each run records loss, accuracy, per-action precision, recall and F1, and confusion matrices in <code>report.json</code>. Current numbers are on the <a href="results.html">Results page</a>.</p>
   </section>
 
-  <section aria-labelledby="inference">
+  <section class="panel" aria-labelledby="inference">
     <h2 id="inference">7. Inference</h2>
     <p><code>load_policy(...).predict(state)</code> returns probabilities for fold (<code>f</code>), check/call (<code>cc</code>) and bet/raise (<code>cbr</code>). It does not sample or execute an action. A separate execution layer would have to choose an action and a legal bet amount.</p>
   </section>
+  </div>
 
   <section aria-labelledby="code">
     <h2 id="code">Code reference</h2>
@@ -287,6 +306,8 @@
       </table>
     </div>
   </section>
+  </div>
+  </div>
 </div>
   </main>
 
