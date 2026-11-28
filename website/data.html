@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Data | Poker AI Bot</title>
-  <meta name="description" content="The PHH hand-history dataset, which decisions become training examples, hand-level splits, and the known-card limitation.">
+  <meta name="description" content="The hand-history sources for the human and heads-up robot workflows, which decisions become training examples, splits, and the known-card limitation.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -38,7 +38,7 @@
       <div class="page-head-text">
   <p class="eyebrow">Data</p>
   <h1>Hand histories and training examples</h1>
-  <p class="lede">The model learns from recorded human poker hands. Each training example is one decision by one player whose two hole cards are known.</p>
+  <p class="lede">The model learns from recorded poker hands: human hands, or heads-up robot hands for a separate robot model. Whether a hand counts as human or robot is set by which source files are selected, not by player names. Each training example is one decision by one player whose two hole cards are known.</p>
       </div>
       <div class="page-head-aside">
   <div class="callout">
@@ -60,7 +60,7 @@
       <div><dt>In the repo</dt><dd>The dataset checkout <code>real_data/phh-dataset</code> (pinned in the repo to commit <code>e47fbd5816372360bade4de5d712346fe1bb70f6</code>)</dd></div>
       <div><dt>Training path</dt><dd><code>real_data/phh-dataset/data/human_hands</code> (human hands)</dd></div>
       <div><dt>Test fixtures</dt><dd>The bundled Pluribus hand files are used to test the pipeline. Their moves are not training labels.</dd></div>
-      <div><dt>Not reported</dt><dd>The code also has data paths for robot heads-up no-limit hands (for example ACPC <code>2p_nolimit</code>) for a separate heads-up model. That model is not part of the results on this site.</dd></div>
+      <div><dt>Robot path</dt><dd>A separate heads-up model trains on robot heads-up no-limit hands (for example ACPC <code>2p_nolimit</code> files) with <code>train_robot.py</code> and the <code>robot-headsup</code> profile. It always uses 2 seats, which gives 444 features. Run-specific numbers belong on the <a href="results.html">Results page</a>, not here.</dd></div>
     </dl>
     </div>
   </section>
@@ -83,6 +83,7 @@
       <li>A decision becomes an example only if the acting player's <strong>two</strong> hole cards are fully known, either from the deal or recovered from a later show/muck (<code>sm</code>) event. One known card is not enough.</li>
       <li>A player whose cards are revealed only at a later showdown still contributes their earlier decisions, because they knew their own cards at the time.</li>
       <li>Other players' actions still update the public state (pot, stacks, bets, who is active, betting history) but are not labeled unless their own cards are known.</li>
+      <li>This is the rule for human hands (the <code>standard</code> profile): one player's complete holding is enough. The heads-up robot profile (<code>robot-headsup</code>) is stricter: a hand needs exactly two players and complete recoverable holdings for both, and then both players' actions become labels.</li>
     </ul>
     </div>
     <div class="panel">
@@ -94,7 +95,8 @@
 
   <section class="panel strip" aria-labelledby="splits">
     <h2 id="splits">Train, validation and test splits</h2>
-    <p>Splits are approximately 80 / 10 / 10. Each deduplicated source hand is assigned to a split by a seeded SHA-256 hash, so every decision from the same hand lands in the same split. This prevents decisions from one hand appearing in both training and test data.</p>
+    <p>Splits are approximately 80 / 10 / 10. In raw-input training, which is the human default and is also used for raw robot runs, each deduplicated source hand is assigned to a split by a seeded SHA-256 hash, so every decision from the same hand lands in the same split. This prevents decisions from one hand appearing in both training and test data.</p>
+    <p>Prepared caches can group hands before hashing. Robot cache preparation defaults to <code>--split-by acpc-run</code>: recognized ACPC filenames are grouped by competition year and run number across bot matchups and seat permutations, and unrecognized names fall back to whole-file groups. This reduces leakage among related records but does not prove that deals are independent across an archive. Standard/human cache preparation defaults to <code>--split-by hand</code>; <code>--split-by file</code> is also supported. A prepared cache fixes split membership, so changing the training seed does not move hands between splits.</p>
   </section>
 
   <section aria-labelledby="size">
@@ -129,6 +131,7 @@
     <noscript><p class="widget-note">With JavaScript on, an interactive chart of these split sizes appears here. The table above has the same numbers.</p></noscript>
     </div>
     <p><mark class="todo">[TODO: dataset size and which hand collections the final run uses, if the final run differs from the verification run]</mark></p>
+    <p><mark class="todo">[TODO: split sizes for any prepared cache, such as a robot cache, should be taken from that cache's <code>manifest.json</code>]</mark></p>
   </section>
 
   <section class="panel strip" aria-labelledby="open">
