@@ -15,7 +15,7 @@ const STREET_GROUPS = { preflop: [], flop: ['flop'], turn: ['flop', 'turn'], riv
 const suitSvg = (s) => `<svg class="suit suit--${s}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#suit-${s}"></use></svg>`;
 const fmt = (v) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(6))));
 
-export function mountExplorer(root) {
+export function mountExplorer(root, { reducedMotion = false } = {}) {
   const $ = (sel) => root.querySelector(sel);
   const grid = $('.card-grid');
   const vectorEl = $('.vector');
@@ -34,6 +34,8 @@ export function mountExplorer(root) {
   let target = 'hole';
   let lastVector = null;
   let lastValid = false;
+  let shownCount = 0;
+  let countRaf = 0;
 
   // ---- Card grid (4 suit rows x 13 rank columns) --------------------------
   const cardButtons = new Map();
@@ -84,6 +86,13 @@ export function mountExplorer(root) {
     vectorEl.appendChild(wrap);
   }
 
+  // ---- Barcode: all 644 values in one strip, lit from the same vector -----
+  const barcode = makeBarcode(vectorEl, blocks, cells, { reducedMotion, onProbe: (i) => {
+    const c = cells[i];
+    cells.forEach((x) => x.classList.remove('is-probe'));
+    if (c && c.dataset.desc) { c.classList.add('is-probe'); info.textContent = c.dataset.desc; }
+  } });
+
   function describe(i, value) {
     const blk = blocks.find((b) => i >= b.start && i < b.start + b.length);
     const k = i - blk.start;
@@ -107,6 +116,7 @@ export function mountExplorer(root) {
     info.textContent = c.dataset.desc;
   }
   vectorEl.addEventListener('pointerover', setInfo);
+  vectorEl.addEventListener('animationend', (e) => e.target.classList.remove('is-new'));
   vectorEl.addEventListener('focusin', setInfo);
 
   // ---- State changes ------------------------------------------------------
@@ -222,10 +232,12 @@ export function mountExplorer(root) {
     lastValid = problems.length === 0;
 
     let nonzero = 0;
+    const fresh = [];
     vector.forEach((v, i) => {
       const c = cells[i];
       const lit = v !== 0;
       if (lit) nonzero += 1;
+      if (lit && !c.classList.contains('is-lit')) fresh.push(i);
       c.classList.toggle('is-lit', lit);
       c.classList.toggle('is-frac', lit && v !== 1);
       if (lit) {
@@ -240,11 +252,46 @@ export function mountExplorer(root) {
         delete c.dataset.desc;
       }
     });
-    readout.innerHTML = `Non-zero coordinates: <strong>${nonzero}</strong> of <strong>${vector.length}</strong>`;
+    // Cells that just lit up ignite in vector order (a short, capped stagger).
+    if (!reducedMotion && fresh.length < 120) {
+      fresh.forEach((i, k) => {
+        const c = cells[i];
+        c.classList.remove('is-new');
+        c.style.animationDelay = `${Math.min(k * 14, 220)}ms`;
+        void c.offsetWidth;
+        c.classList.add('is-new');
+      });
+    }
+    barcode.draw(vector, fresh);
+    setCount(nonzero, vector.length);
     const problemsEl = $('.explorer-problems');
     problemsEl.textContent = problems.length ? `Not a complete repo input yet: ${problems.join(' ')}` : 'Valid encoder v2 input.';
     problemsEl.classList.toggle('is-ok', !problems.length);
     copyBtn.setAttribute('aria-disabled', String(!lastValid));
+  }
+
+  // The non-zero count tweens to its new value (tabular figures, so the
+  // width never jumps). The live region gets only the final text.
+  function setCount(n, total) {
+    const strong = readout.querySelectorAll('strong');
+    if (strong.length !== 2) {
+      readout.innerHTML = `Non-zero coordinates: <strong>${n}</strong> of <strong>${total}</strong>`;
+      shownCount = n;
+      return;
+    }
+    strong[1].textContent = String(total);
+    cancelAnimationFrame(countRaf);
+    const from = shownCount;
+    shownCount = n;
+    if (reducedMotion || from === n) { strong[0].textContent = String(n); return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 260);
+      const e = 1 - (1 - k) ** 3;
+      strong[0].textContent = String(Math.round(from + (n - from) * e));
+      if (k < 1) countRaf = requestAnimationFrame(step);
+    };
+    countRaf = requestAnimationFrame(step);
   }
 
   function cardLabel(code) {
@@ -302,4 +349,83 @@ export function mountExplorer(root) {
   root.hidden = false;
   update();
   say('');
+}
+
+// Canvas strip with one column per feature value, coloured by block. Lit
+// columns are full height; newly lit ones glow briefly. Pointer-only extra:
+// hovering a lit column shows its description (the grid below stays the
+// accessible view, so the strip is aria-hidden).
+function makeBarcode(vectorEl, blocks, cells, { reducedMotion, onProbe }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'vector-barcode';
+  wrap.setAttribute('aria-hidden', 'true');
+  const canvas = document.createElement('canvas');
+  wrap.appendChild(canvas);
+  vectorEl.parentNode.insertBefore(wrap, vectorEl);
+  const ctx = canvas.getContext('2d');
+  const n = cells.length;
+  const blockEls = [...vectorEl.querySelectorAll('.vblock')];
+  let hue = [];
+  let vector = new Array(n).fill(0);
+  let glowUntil = 0;
+  let glowSet = new Set();
+  let raf = 0;
+
+  function readHues() {
+    hue = new Array(n);
+    blocks.forEach((b, k) => {
+      const h = getComputedStyle(blockEls[k]).getPropertyValue('--hue').trim() || '#8fd3c4';
+      for (let i = b.start; i < b.start + b.length; i += 1) hue[i] = h;
+    });
+  }
+
+  function paint(now) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(wrap.clientWidth * dpr));
+    const h = Math.max(1, Math.round(wrap.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    ctx.clearRect(0, 0, w, h);
+    const colW = w / n;
+    const glow = Math.max(0, (glowUntil - now) / 520);
+    // Block boundaries: faint full-height rules.
+    ctx.fillStyle = 'rgba(232, 239, 234, 0.1)';
+    blocks.forEach((b) => ctx.fillRect(Math.round(b.start * colW), 0, Math.max(1, dpr), h));
+    for (let i = 0; i < n; i += 1) {
+      const v = vector[i];
+      const x = i * colW;
+      ctx.fillStyle = hue[i];
+      if (v === 0) {
+        ctx.globalAlpha = 0.24;
+        ctx.fillRect(x, h * 0.8, Math.max(colW - 0.4, 0.6), h * 0.2);
+      } else {
+        ctx.globalAlpha = v === 1 ? 1 : 0.62;
+        if (glow > 0 && glowSet.has(i)) {
+          ctx.shadowColor = hue[i];
+          ctx.shadowBlur = 14 * dpr * glow * glow;
+        }
+        ctx.fillRect(x, h * 0.12, Math.max(colW, 1.5 * dpr), h * 0.88);
+        ctx.shadowBlur = 0;
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (glow > 0) raf = requestAnimationFrame(paint);
+    else raf = 0;
+  }
+
+  function draw(next, fresh) {
+    vector = next;
+    if (!hue.length) readHues();
+    glowSet = new Set(fresh);
+    glowUntil = reducedMotion || !fresh.length ? 0 : performance.now() + 520;
+    if (!raf) raf = requestAnimationFrame(paint);
+  }
+
+  wrap.addEventListener('pointermove', (e) => {
+    const r = wrap.getBoundingClientRect();
+    const i = Math.floor(((e.clientX - r.left) / r.width) * n);
+    if (i >= 0 && i < n && vector[i] !== 0) onProbe(i);
+  });
+  wrap.addEventListener('pointerleave', () => onProbe(-1));
+  new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(paint); }).observe(wrap);
+  return { draw };
 }
