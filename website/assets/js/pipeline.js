@@ -6,15 +6,30 @@ export function mountPipeline(root) {
   const panels = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls')));
   if (!tabs.length || panels.some((p) => !p)) return;
 
+  let current = -1;
+
   function select(index, focus) {
+    const prev = current;
+    current = index;
     tabs.forEach((tab, i) => {
       const on = i === index;
+      const stage = tab.closest('.pipe-stage');
       tab.setAttribute('aria-selected', String(on));
       tab.tabIndex = on ? 0 : -1;
-      tab.closest('.pipe-stage').classList.toggle('is-selected', on);
-      tab.closest('.pipe-stage').classList.toggle('is-done', i < index);
+      stage.classList.toggle('is-selected', on);
+      stage.classList.toggle('is-done', i < index);
+      // The gold fill runs stage by stage from the old selection to the new one.
+      const steps = prev < 0 ? 0 : (index > prev ? i - prev : prev - i);
+      stage.style.setProperty('--fill-delay', `${Math.min(Math.max(steps, 0), 6) * 40}ms`);
       panels[i].hidden = !on;
     });
+    const panel = panels[index];
+    panel.classList.remove('is-entering');
+    if (prev >= 0 && prev !== index) {
+      panel.style.setProperty('--pipe-dir', index > prev ? '1' : '-1');
+      void panel.offsetWidth; // restart the entrance if it was mid-way
+      panel.classList.add('is-entering');
+    }
     if (focus) tabs[index].focus();
   }
 
@@ -33,6 +48,7 @@ export function mountPipeline(root) {
 
   const fallback = document.querySelector('[data-pipeline-static]');
   if (fallback) fallback.hidden = true;
+  panels.forEach((p) => p.addEventListener('animationend', () => p.classList.remove('is-entering')));
   root.hidden = false;
   select(0, false);
 }

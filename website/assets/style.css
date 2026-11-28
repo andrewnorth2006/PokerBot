@@ -69,6 +69,8 @@
   --gutter: 1rem;
   --header-h: 0px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @media (min-width: 48rem) {
@@ -96,6 +98,8 @@ body {
 }
 
 ::selection { background: rgba(227, 180, 72, 0.32); color: #ffffff; }
+html { scrollbar-color: #2f4f3f var(--bg); }
+input, textarea { caret-color: var(--gold); }
 
 /* Anchor targets: a little air below the header (html adds the header height). */
 h1, h2, h3, h4, section[id], [id] { scroll-margin-top: 1rem; }
@@ -370,31 +374,16 @@ h2 {
 }
 h3 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
 
-/* Gold gradient headline, used only for page titles. Solid gold fallback. */
+/* Page titles in solid gold: weight and size carry the emphasis. */
 .page-head h1,
-.hero h1 { color: var(--gold-light); }
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .page-head h1,
-  .hero h1 {
-    background: var(--gold-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-  }
-}
-@media (forced-colors: active) {
-  .page-head h1,
-  .hero h1 { background: none; color: CanvasText; -webkit-text-fill-color: currentColor; }
-}
+.hero h1 { color: var(--gold-light); text-wrap: balance; }
+h2, h3 { text-wrap: balance; }
 
 .eyebrow {
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.95rem;
+  font-weight: 600;
   color: var(--green);
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.4rem;
 }
 
 .lede {
@@ -685,9 +674,9 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
   box-shadow: var(--shadow);
   color: var(--text);
   text-decoration: none;
-  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+  transition: border-color 200ms ease;
 }
-.card:hover { border-color: var(--gold-line); background: var(--raised); color: var(--text); }
+.card:hover { border-color: var(--gold-line); color: var(--text); }
 .card h3 { margin: 0 0 0.35rem; font-size: 1.05rem; color: var(--gold-light); }
 .card p { margin: 0; font-size: 0.96rem; color: var(--muted); }
 
@@ -705,7 +694,7 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
   font-size: 0.93rem;
   align-self: start;
 }
-.toc h2 { font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.5rem; padding: 0; }
+.toc h2 { font-size: 0.9rem; font-weight: 600; color: var(--muted); margin: 0 0 0.5rem; padding: 0; }
 .toc ol { margin: 0; padding-left: 1.3rem; }
 .toc li + li { margin-top: 0.3rem; }
 .toc a { text-decoration: none; }
@@ -774,7 +763,7 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
 
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-.arrow-link::after { content: " \2192"; }
+.arrow-link { font-weight: 600; }
 
 /* ---------- Buttons: gold primary, outlined secondary ---------- */
 
@@ -785,10 +774,10 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
   color: var(--gold-light); background: transparent;
   border: 1px solid var(--gold-line); border-radius: var(--radius-sm);
   text-decoration: none; cursor: pointer;
-  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), color 0.2s var(--ease), transform 0.2s var(--ease);
+  transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease, transform 160ms var(--ease-out);
 }
 .btn:hover { border-color: var(--gold); background: var(--gold-tint); color: var(--gold-pale); }
-.btn:active { transform: translateY(1px); }
+.btn:active { transform: scale(0.97); }
 .btn--primary { background: var(--gold); border-color: var(--gold); color: #14110a; }
 .btn--primary:hover { background: var(--gold-light); border-color: var(--gold-light); color: #14110a; }
 .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
@@ -833,9 +822,34 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
 .hero-status { font-size: 0.92rem; line-height: 1.5; color: var(--muted); }
 .hero-status strong { color: var(--gold-light); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.6rem 0 0; }
+/* "Toss a chip": the keyboard path to the table's one interaction. Shown only
+   once the 3D scene is running (hero.js adds it). */
+.hero-play {
+  position: absolute; z-index: 2;
+  right: max(1rem, calc((100% - var(--wide)) / 2));
+  bottom: 1.1rem;
+  display: flex; align-items: center; gap: 0.7rem;
+  opacity: 0; transition: opacity 0.5s var(--ease-out) 1.4s;
+}
+.hero.is-3d .hero-play { opacity: 1; }
+.hero-toss {
+  min-height: 40px; padding: 0.4rem 0.95rem;
+  font: 600 0.88rem/1.2 var(--sans); color: var(--gold-light);
+  background: rgba(10, 22, 18, 0.55); border: 1px solid var(--gold-line); border-radius: 999px;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 200ms ease, border-color 200ms ease;
+}
+.hero-toss:active { transform: scale(0.97); }
+.hero-play-hint { font-size: 0.84rem; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .hero-toss:hover { background: var(--gold-tint); border-color: var(--gold); }
+}
+@media (max-width: 52rem) {
+  .hero-play { top: 13.5rem; bottom: auto; left: 1rem; right: 1rem; justify-content: center; }
+}
 @media (max-width: 52rem) {
   .hero-art { top: 1.25rem; left: 0; right: 0; bottom: auto; width: auto; height: 12rem; }
-  .hero-inner { display: block; min-height: 0; padding-top: 13.25rem; padding-bottom: 2.5rem; }
+  .hero-inner { display: block; min-height: 0; padding-top: 16.5rem; padding-bottom: 2.5rem; }
   .hero-copy { max-width: none; }
 }
 
@@ -856,6 +870,9 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
 
 /* ---------- Interactive pipeline ---------- */
 
+/* Connectors are a dim rail with a gold fill. The fill runs up to the selected
+   stage and moves when the selection changes (pipeline.js staggers it with
+   --fill-delay), so the motion always answers a click or key press. */
 .pipe-hint { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.9rem; }
 .pipe-track {
   list-style: none; margin: 0 0 1rem; padding: 0; max-width: none;
@@ -863,33 +880,19 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
 }
 .pipe-stage { position: relative; margin: 0; }
 .pipe-stage + .pipe-stage { margin-top: 0; }
-.pipe-stage + .pipe-stage::before {
-  content: ""; position: absolute; top: 50%; left: -1.4rem; width: 1.4rem; height: 2px;
-  background: var(--border);
-}
+.pipe-stage + .pipe-stage::before,
 .pipe-stage + .pipe-stage::after {
-  content: ""; position: absolute; top: calc(50% - 3px); left: -1.4rem;
-  width: 8px; height: 8px; margin-top: -1px; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 8px 1px rgba(227, 180, 72, 0.45);
-  opacity: 0; animation: pipe-pulse-x 3.5s linear infinite;
+  content: ""; position: absolute; top: calc(50% - 1px); left: -1.4rem; width: 1.4rem; height: 2px;
+  border-radius: 2px;
 }
-.pipe-stage:nth-child(3)::after { animation-delay: 0.5s; }
-.pipe-stage:nth-child(4)::after { animation-delay: 1s; }
-.pipe-stage:nth-child(5)::after { animation-delay: 1.5s; }
-.pipe-stage:nth-child(6)::after { animation-delay: 2s; }
-.pipe-stage:nth-child(7)::after { animation-delay: 2.5s; }
-@keyframes pipe-pulse-x {
-  0% { transform: translateX(0); opacity: 0; }
-  3% { opacity: 1; }
-  14% { transform: translateX(calc(1.4rem - 8px)); opacity: 0; }
-  100% { transform: translateX(calc(1.4rem - 8px)); opacity: 0; }
+.pipe-stage + .pipe-stage::before { background: var(--border); }
+.pipe-stage + .pipe-stage::after {
+  background: var(--gold);
+  box-shadow: 0 0 10px 1px rgba(227, 180, 72, 0.45);
+  transform: scaleX(0); transform-origin: 0 50%;
+  transition: transform 220ms var(--ease-out) var(--fill-delay, 0ms);
 }
-@keyframes pipe-pulse-y {
-  0% { transform: translateY(0); opacity: 0; }
-  3% { opacity: 1; }
-  14% { transform: translateY(calc(0.8rem - 8px)); opacity: 0; }
-  100% { transform: translateY(calc(0.8rem - 8px)); opacity: 0; }
-}
+.pipe-stage.is-done + .pipe-stage::after { transform: scaleX(1); }
 .pipe-tab {
   width: 100%; height: 100%; min-height: 7rem;
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem;
@@ -898,30 +901,41 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
   background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--radius-sm);
   box-shadow: var(--shadow);
   cursor: pointer;
-  transition: border-color 0.2s var(--ease), box-shadow 0.25s var(--ease), background-color 0.25s var(--ease), transform 0.25s var(--ease);
+  transition: border-color 200ms ease, box-shadow 220ms var(--ease-out), background-color 220ms ease, transform 160ms var(--ease-out);
 }
-.pipe-tab:hover { border-color: var(--gold-line); transform: translateY(-2px); }
-.pipe-num { font-weight: 700; font-size: 0.75rem; letter-spacing: 0.08em; color: var(--gold); font-variant-numeric: tabular-nums; }
+.pipe-tab:active { transform: scale(0.97); }
+.pipe-num { font-weight: 700; font-size: 0.8rem; color: var(--gold); font-variant-numeric: tabular-nums; }
 .pipe-name { font-weight: 600; }
 .pipe-stage.is-done .pipe-tab { border-color: var(--border); }
 .pipe-stage.is-done .pipe-num { color: var(--green); }
 .pipe-stage.is-selected .pipe-tab {
   background: #2a3322; border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold), 0 14px 28px -18px rgba(227, 180, 72, 0.5);
-  transform: translateY(-2px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pipe-tab:hover { border-color: var(--gold-line); }
 }
 .pipe-panels {
   border: 1px solid var(--hairline); border-radius: var(--radius);
   background: var(--panel); box-shadow: var(--shadow);
   padding: 1.1rem 1.4rem 0.4rem;
+  overflow: hidden;
+}
+/* The newly selected panel slides in from the side the selection moved to. */
+.pipe-panel.is-entering { animation: pipe-panel-in 240ms var(--ease-out); }
+@keyframes pipe-panel-in {
+  from { opacity: 0; transform: translateX(calc(var(--pipe-dir, 1) * 14px)); }
 }
 .pipe-panel h3 { margin-top: 0.1rem; }
-.pipe-panel-step { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); margin: 0 0 0.2rem; }
 @media (max-width: 52rem) {
   .pipe-track { grid-template-columns: 1fr; gap: 0.8rem; }
   .pipe-tab { min-height: 48px; flex-direction: row; align-items: center; gap: 0.75rem; }
-  .pipe-stage + .pipe-stage::before { top: -0.8rem; left: 1.55rem; width: 2px; height: 0.8rem; }
-  .pipe-stage + .pipe-stage::after { top: -0.8rem; left: calc(1.55rem - 3px); margin-top: 0; animation-name: pipe-pulse-y; }
+  .pipe-stage + .pipe-stage::before,
+  .pipe-stage + .pipe-stage::after { top: -0.8rem; left: 1.55rem; width: 2px; height: 0.8rem; }
+  .pipe-stage + .pipe-stage::after { transform: scaleY(0); transform-origin: 50% 0; }
+  .pipe-stage.is-done + .pipe-stage::after { transform: scaleY(1); }
+  .pipe-panel.is-entering { animation-name: pipe-panel-in-y; }
+  @keyframes pipe-panel-in-y { from { opacity: 0; transform: translateY(8px); } }
 }
 
 /* ---------- Encoding explorer ---------- */
@@ -950,10 +964,18 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
   display: inline-flex; align-items: center; justify-content: center; gap: 1px;
   font-family: var(--sans); font-weight: 700; font-size: 0.92rem; color: var(--text);
   background: var(--well-2); border: 1px solid var(--border); border-radius: 7px; cursor: pointer;
-  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease), box-shadow 0.2s var(--ease);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out), box-shadow 200ms ease;
 }
 .pick-card.is-red { color: var(--error); }
-.pick-card:hover { border-color: var(--gold-line); transform: translateY(-1px); }
+.pick-card:active { transform: scale(0.95); }
+@media (hover: hover) and (pointer: fine) {
+  .pick-card:hover { border-color: var(--gold-line); }
+}
+/* A picked card turns face up: a quarter turn about its vertical axis. */
+.pick-card[aria-pressed="true"] { animation: pick-turn 280ms var(--ease-out); }
+@keyframes pick-turn {
+  from { transform: perspective(320px) rotateY(-75deg) scale(0.96); }
+}
 .pick-card[aria-pressed="true"] {
   background: var(--card-paper); border-color: var(--gold); color: var(--card-ink);
   box-shadow: 0 0 0 1px var(--gold), 0 3px 10px rgba(0, 0, 0, 0.45);
@@ -1003,7 +1025,20 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
 .vblock-range { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .vcells { display: grid; grid-template-columns: repeat(var(--cols, 10), var(--cell)); gap: 2px; }
 .vblock--cards .vcells { grid-template-columns: repeat(13, var(--cell)); grid-template-rows: repeat(4, var(--cell)); }
-.vcell { width: var(--cell); height: var(--cell); border-radius: 2px; background: #1c3329; transition: background-color 0.3s var(--ease), box-shadow 0.3s var(--ease); }
+.vcell { width: var(--cell); height: var(--cell); border-radius: 2px; background: #1c3329; transition: background-color 150ms ease, box-shadow 150ms ease; }
+/* Newly non-zero cells ignite once, in vector order (encoder-explorer.js sets the delay). */
+.vcell.is-new { animation: vcell-ignite 420ms var(--ease-out) both; }
+@keyframes vcell-ignite {
+  from { transform: scale(0.8); box-shadow: 0 0 0 1px var(--hue), 0 0 14px 3px var(--hue); }
+}
+.vcell.is-probe { outline: 2px solid var(--gold-pale); outline-offset: 1px; }
+/* All 644 values in one strip (decorative mirror of the grid below). */
+.vector-barcode {
+  height: 3.25rem; margin: 0.9rem 0 0.4rem;
+  border: 1px solid var(--hairline); border-radius: 10px; overflow: hidden;
+  background: var(--well);
+}
+.vector-barcode canvas { display: block; width: 100%; height: 100%; }
 .vcell.is-lit { background: var(--hue); box-shadow: 0 0 0 1px var(--hue), 0 0 6px rgba(227, 180, 72, 0.25); cursor: help; }
 .vcell.is-frac { background: color-mix(in srgb, var(--hue) 55%, var(--heat-0)); box-shadow: 0 0 0 1px var(--hue); }
 .vcell:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -1102,14 +1137,13 @@ tfoot td, tfoot th { font-weight: 700; color: var(--gold-light); border-top: 1px
 
 /* ---------- Scroll reveal ---------- */
 
-.js .is-pending { opacity: 0; transform: translateY(16px); }
-.js .is-pending.is-revealed { opacity: 1; transform: none; transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
+.js .is-pending { opacity: 0; }
+.js .is-pending.is-revealed { opacity: 1; transition: opacity 0.45s var(--ease-out); }
 
 /* ---------- Reduced motion: no autoplay, no transitions ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
-  .pipe-stage + .pipe-stage::after { display: none; }
   .js .is-pending { opacity: 1; transform: none; }
 }
 
