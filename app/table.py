@@ -2,7 +2,8 @@
 
 Seats are listed from the hero clockwise (index 0 is always the hero). An opponent's
 cards are None (face down) while they hold them, [] once folded, and appear only at
-showdown, so hidden cards never reach the browser.
+showdown, so hidden cards never reach the browser. Play events carry their street so the
+component can sweep bets and deal the board between streets in the order they happened.
 """
 
 from pokerbot.encoding.encoder import STREET_ORDER
@@ -67,7 +68,7 @@ def table_from_game(game: HeadsUpGame, human: int, hand_id: str) -> dict:
     board = game.board
     street = STREET_ORDER[s.street_index] if s.street_index is not None else (
         {0: 'preflop', 3: 'flop', 4: 'turn', 5: 'river'}[len(board)])
-    events = [{'seq': i, 'seat': order.index(a['player']), 'action': a['action'],
+    events = [{'seq': i, 'seat': order.index(a['player']), 'action': a['action'], 'street': a['street'],
                'amount': a['chips_added'], 'text': action_text(a['action'], a['chips_added'], a['raise_to'])}
               for i, a in enumerate(game.actions)]
     summary = None

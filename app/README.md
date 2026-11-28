@@ -7,18 +7,22 @@ A Streamlit app on top of `src/pokerbot` (CPU only).
   - a 3D table of the spot (opponents' cards face down, folded seats mucked, dealer button,
     acting seat highlighted);
   - the legal-action mask;
-  - the model's masked fold / check-call / bet-raise probabilities as interactive bars (illegal
-    actions greyed out and labelled), when a model is loaded;
+  - the model's masked fold / check-call / bet-raise probabilities as gold bars plus an arc of
+    the legal split, when a model is loaded. Illegal actions get a hatched empty track, a dimmed
+    label and the text "illegal"; the most likely legal action is the brightest bar and is named
+    in the middle of the arc;
   - the encoded feature vector as an interactive heatmap. Each row is a card block, a player
-    block or one history slot. Hover a cell for its section, name, index and value; the section
-    pills filter rows. A segment table and the nonzero features are listed below it.
+    block or one history slot, and rows are grouped and labelled by block (cards, street,
+    position, players, pot, history) with a rule between blocks. Hover a cell for its block,
+    section, name, index and value; the section pills filter rows. A segment table and the
+    nonzero features are listed below it.
 
   Without a model the explorer uses the standard human setup (`max_players=10`,
   `history_length=20`, 644 features). With a model it uses the encoding config stored in the
   checkpoint.
 - **Play vs bot**: heads-up hands against the loaded model, drawn on the same 3D table with
-  animated dealing, bets sliding in, folds mucked, board cards flipping, a showdown reveal, and
-  the pot pushed to the winner. The game is the repo's `HeadsUpGame` (PokerKit rules and payouts)
+  animated dealing, chips tossed in for bets, folds slid to the muck, board cards flipping, a
+  showdown reveal, and the pot pushed to the winner (see [The 3D table](#the-3d-table)). The game is the repo's `HeadsUpGame` (PokerKit rules and payouts)
   with `policy_action` sampling and the fixed `raise_size` rule, the same as `src/play.py`. The
   bot's cards are never sent to the browser before showdown. This tab needs a model. Any
   checkpoint works, since every encoding config has at least two seats; a 10-seat model playing
@@ -30,7 +34,7 @@ A Streamlit app on top of `src/pokerbot` (CPU only).
 | `table.py` | Table JSON for the 3D component (hides opponent cards) |
 | `charts.py` | Plotly figures |
 | `streamlit_app.py` | The UI only |
-| `static/table3d/` | The table component: `index.html` (Streamlit protocol, WebGL check, 2D fallback), `table3d.js` (three.js scene), vendored three.js |
+| `static/table3d/` | The table component: `index.html` (Streamlit protocol, WebGL / reduced-motion / data-saver checks, 2D fallback), `table3d.js` (three.js scene and animations), `assets.js` (procedural textures), `effects.js` (post-processing, loaded only on the high quality tier), vendored three.js and addons |
 | `../.streamlit/config.toml` | Dark felt theme |
 
 ## Install and run
@@ -81,12 +85,61 @@ warning when it is loaded.
   or the 3D module fails to start) it draws a 2D HTML/CSS table from the same data and says so
   in the corner. Everything else works the same.
 - Drag to orbit and scroll to zoom. The camera sways gently while idle.
+- With data saver on (`Save-Data` / `prefers-reduced-data`) the table starts in 2D and offers a
+  "Load 3D table" button.
+
+## The 3D table
+
+`app/table.py` sends one JSON table per Streamlit run; `table3d.js` diffs it against the table
+it showed last and animates only what changed. A state it has already shown (the same JSON,
+also after Streamlit re-creates the iframe) is drawn at rest without replaying anything; the
+key it keeps in `sessionStorage` is a hash of that JSON, never card data. If a newer table
+arrives while an animation runs, the remaining steps play fast or finish instantly, so the
+animation never holds up the next action.
+
+- **At rest everything lies on the felt.** Cards sit at half their thickness above it, chip
+  `k` of a column at `(k + 1/2)` chip heights, and each has a soft contact shadow under it, plus
+  the spotlight's shadow map on the higher tiers.
+- **Physical motion only.** Bets are chips tossed from the player's stack under gravity, with a
+  whole number of tumbles, a small bounce and a damped wobble before they lie flat. Cards are
+  pitched from the deck along a low arc and skid to rest, and turn over about their long edge
+  (lifting by half their width). Folded cards slide face down to the muck; bets slide into the
+  pot between streets, and the pot slides to the winner at the end of the hand, where a burst of
+  gold sparks falls back to the felt and the winning hole cards glow at showdown.
+- **Ambient motion** is limited to a slow camera sway, dust in the light cone, the pulsing ring
+  in front of the seat to act, and the glow.
+- **Materials and light**: physically based felt (fibre normal and roughness maps, sheen),
+  padded leather rail, brass trim and lacquered wood, lit by a warm spotlight with soft PCF
+  shadows, a hemisphere fill, a cool rim light and a `RoomEnvironment` reflection map. All
+  textures (the 52-card atlas, chip faces, felt) are drawn on canvases at start-up.
+- **Draw calls**: all cards are one `InstancedMesh` (the face is a per-instance atlas index), all
+  chips another (the denomination colour is the instance colour), and all contact shadows a
+  third.
+- **Hover and click**: hovering a seat, a card, a chip stack or the pot shows a tooltip (stack,
+  bet, last action; a card the browser does not know reads "Hidden card"). Clicking a seat (or
+  its label, which is a keyboard-focusable button) moves the camera to that seat. The buttons in
+  the corner switch between an overview, your seat and a top-down view; Escape goes back to the
+  overview.
+- **Quality tiers**: the table starts on the high tier (bloom and vignette post-processing,
+  2048 px shadows, pixel ratio up to 2) or the medium tier on small screens, measures the first
+  frames and steps down (medium: no post-processing, 1024 px shadows, pixel ratio up to 1.5;
+  low: contact shadows only, pixel ratio 1, no dust) if it runs below about 42 fps. For testing,
+  `localStorage.setItem('pokerTable.quality', 'high' | 'medium' | 'low')` fixes the tier.
+- **Pausing and fallbacks**: rendering stops while the table is off screen (for example in the
+  other tab) or the browser tab is hidden. With `prefers-reduced-motion` nothing animates: each
+  table is drawn at rest and frames are rendered only when something changes. If the WebGL
+  context is lost the table waits for it to come back and rebuilds; any start-up or render error
+  switches to the 2D view.
 
 ## three.js license
 
-`static/table3d/three.module.min.js` and `static/table3d/OrbitControls.js` are unmodified
-copies from npm `three@0.170.0` (r170), MIT License, Copyright 2010-2024 three.js authors. The
-full notice is in [static/table3d/LICENSE-three.txt](static/table3d/LICENSE-three.txt).
+`static/table3d/three.module.min.js`, `static/table3d/OrbitControls.js` and everything under
+`static/table3d/addons/` (EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass and
+their shaders, VignetteShader, RoomEnvironment, Timer) are unmodified copies from the npm
+`three@0.170.0` (r170) tarball, MIT License, Copyright 2010-2024 three.js authors. The file list
+and full notice are in [static/table3d/LICENSE-three.txt](static/table3d/LICENSE-three.txt). The
+addons keep their `examples/jsm/` folder layout so the `three/addons/` import map entry resolves
+them.
 
 ## Tests
 
@@ -98,4 +151,5 @@ python -m pytest tests/test_app_core.py tests/test_web_app_smoke.py
 feature grid, and the table JSON, including that opponent cards stay hidden until showdown.
 `test_web_app_smoke.py` checks the Plotly figures and runs the app with `streamlit.testing.v1.AppTest`
 (skipped if Streamlit or Plotly is not installed). The 3D component is JavaScript; it was checked by
-hand in headless Chromium with SwiftShader WebGL and with WebGL disabled.
+driving the running app in headless Chrome with SwiftShader WebGL (full hands, rest heights of
+chips and cards, console errors), with reduced motion, and with WebGL disabled.

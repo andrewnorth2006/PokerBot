@@ -27,33 +27,45 @@ EXAMPLE_HISTORY = '2 cbr 6 preflop\n0 f 0 preflop\n1 cc 4 preflop\n1 cbr 6 flop'
 SUITS = {'c': '♣', 'd': '♦', 'h': '♥', 's': '♠'}
 TABLE = components.declare_component('poker_table', path=str(Path(__file__).parent / 'static' / 'table3d'))
 CSS = """<style>
-.block-container { padding-top: 2.2rem; max-width: 1440px; }
-.hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 18px 26px; border-radius: 18px; margin-bottom: 6px; border: 1px solid rgba(227,180,72,.22);
-  background: radial-gradient(120% 160% at 0% 0%, #1d5a40 0%, #0f2a20 48%, #0a1612 100%); }
-.hero h1 { margin: 0; padding: 0; font-size: 2.2rem; letter-spacing: .02em; color: transparent;
-  background: linear-gradient(90deg, #f4d27a, #e3b448 45%, #fff3cf); -webkit-background-clip: text; background-clip: text; }
-.hero p { margin: 2px 0 0; color: #9fb3a8; }
-.pill { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
-.pill.ok { color: #8fe0b5; background: rgba(46,160,96,.14); border: 1px solid rgba(46,160,96,.45); }
-.pill.toy { color: #f4d27a; background: rgba(227,180,72,.12); border: 1px solid rgba(227,180,72,.45); }
-.pill.none { color: #b5c2bb; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); }
-div[data-testid="stMetric"] { background: #13261f; border: 1px solid rgba(255,255,255,.07); border-radius: 14px;
-  padding: 10px 16px; }
-div[data-testid="stMetricValue"] { color: #f4d27a; }
-.stTabs [data-baseweb="tab-list"] { gap: 4px; }
-.stTabs [data-baseweb="tab"] { padding: 8px 18px; font-weight: 600; }
-.chips span { display: inline-block; padding: 3px 12px; border-radius: 999px; margin: 0 6px 6px 0; font-weight: 700;
+:root { --gold: #e3b448; --gold-hi: #f4d27a; --ink: #e8efea; --muted: #9fb3a8; --panel: #13261f; --page: #0a1612;
+  --line: rgba(255,255,255,.08); --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.block-container { padding-top: 2rem; max-width: 1440px; }
+::selection { background: rgba(227,180,72,.35); color: #fff; }
+* { scrollbar-color: #2a4a3b transparent; }
+:focus-visible { outline: 2px solid var(--gold-hi) !important; outline-offset: 2px; }
+[data-testid="stMetricValue"], [data-testid="stDataFrame"], .stNumberInput input, .stCode { font-variant-numeric: tabular-nums; }
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
+  padding: 4px 2px 18px; margin-bottom: 4px; border-bottom: 1px solid rgba(227,180,72,.25); }
+.hero h1 { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; font-size: 2.1rem; font-weight: 700;
+  letter-spacing: -.01em; line-height: 1.1; color: var(--ink); }
+.hero h1 svg { width: 1.6rem; height: 1.6rem; flex: none; }
+.hero p { margin: 6px 0 0; color: var(--muted); max-width: 68ch; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; white-space: nowrap;
+  color: var(--muted); }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.status.ok { color: #8fe0b5; }
+.status.toy { color: var(--gold-hi); }
+.status b { color: var(--ink); font-weight: 600; }
+div[data-testid="stMetric"] { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
+div[data-testid="stMetricValue"] { color: var(--gold-hi); }
+.stTabs [data-baseweb="tab-list"] { gap: 6px; }
+.stTabs [data-baseweb="tab"] { padding: 8px 4px; margin-right: 14px; font-weight: 600; font-size: 1rem; }
+.stButton button, .stFormSubmitButton button { transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out),
+  border-color 160ms var(--ease-out); font-weight: 600; }
+.stButton button:active { transform: scale(.97); }
+.stButton button[kind="primary"] { color: #10201a; }
+.chips span { display: inline-block; padding: 2px 11px; border-radius: 999px; margin: 0 6px 6px 0; font-weight: 600;
   font-size: .85rem; }
-.chips .on { color: #8fd3ef; background: rgba(79,179,217,.14); border: 1px solid rgba(79,179,217,.45); }
-.chips .off { color: #6f7f77; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08);
-  text-decoration: line-through; }
+.chips .on { color: var(--gold-hi); background: rgba(227,180,72,.1); border: 1px solid rgba(227,180,72,.45); }
+.chips .off { color: #6f7f77; background: transparent; border: 1px dashed rgba(255,255,255,.14); text-decoration: line-through; }
 .pcard { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 52px; margin-right: 6px;
-  border-radius: 7px; background: #fbfaf6; color: #1b1f24; font-weight: 800; font-size: 1.05rem;
-  box-shadow: 0 3px 10px rgba(0,0,0,.45); }
-.pcard.red { color: #c0262d; }
-.section { margin: 1.4rem 0 .4rem; font-size: 1.25rem; font-weight: 700; color: #e8efea; }
-.section small { color: #9fb3a8; font-weight: 400; font-size: .85rem; margin-left: 8px; }
+  border-radius: 6px; background: #f7f3e8; color: #1b1f24; font-weight: 700; font-size: 1.05rem;
+  box-shadow: 0 3px 10px rgba(0,0,0,.45); font-variant-numeric: tabular-nums; }
+.pcard.red { color: #b3262d; }
+.section { margin: 2rem 0 .5rem; font-size: 1.25rem; font-weight: 700; color: var(--ink); }
+.section small { display: block; color: var(--muted); font-weight: 400; font-size: .9rem; margin-top: 2px; }
+[data-testid="stCaptionContainer"] { max-width: 75ch; }
+@media (prefers-reduced-motion: reduce) { .stButton button, .stButton button:active { transition: none; transform: none; } }
 </style>"""
 
 
@@ -94,15 +106,19 @@ def sidebar_model():
     return policy, {**info, 'name': name}
 
 
+SPADE = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e3b448" d="M12 2c3 3.6 9 7.4 9 12a4.6 4.6 0 0 1-7.7 '
+         '3.3c.3 1.9 1.1 3.3 2.4 4.7H8.3c1.3-1.4 2.1-2.8 2.4-4.7A4.6 4.6 0 0 1 3 14c0-4.6 6-8.4 9-12z"/></svg>')
+
+
 def header(info):
     if info is None:
-        pill = '<span class="pill none">No model loaded</span>'
+        status = '<span class="status">No model loaded</span>'
     elif info['demo_note']:
-        pill = f'<span class="pill toy">Toy demo model · {html.escape(info["name"])}</span>'
+        status = f'<span class="status toy">Toy demo model: <b>{html.escape(info["name"])}</b></span>'
     else:
-        pill = f'<span class="pill ok">Model · {html.escape(info["name"])}</span>'
-    st.markdown(f'<div class="hero"><div><h1>♠ PokerBot</h1><p>See what the network reads from a poker decision, '
-                f'then play heads-up against a saved checkpoint.</p></div>{pill}</div>', unsafe_allow_html=True)
+        status = f'<span class="status ok">Model: <b>{html.escape(info["name"])}</b></span>'
+    st.markdown(f'<div class="hero"><div><h1>{SPADE}PokerBot</h1><p>See what the network reads from a poker decision, '
+                f'then play heads-up against a saved checkpoint.</p></div>{status}</div>', unsafe_allow_html=True)
 
 
 def legal_chips(mask) -> str:
@@ -122,7 +138,7 @@ def probabilities_panel(probabilities, mask, policy, empty_message):
 
 def encoding_panel(result, config):
     features, labels = result['features'], result['labels']
-    st.markdown('<div class="section">Encoding<small>what the network receives for this decision</small></div>',
+    st.markdown('<div class="section">Encoding<small>What the network receives for this decision</small></div>',
                 unsafe_allow_html=True)
     cols = st.columns(4)
     cols[0].metric('Features', len(features))
@@ -226,7 +242,7 @@ def play_tab(policy):
     with controls:
         if not game.finished:
             state = game.observation()
-            st.markdown(f'{cards_html(game.initial_cards[human])} &nbsp; **{state.street}** · pot {state.pot} · '
+            st.markdown(f'{cards_html(game.initial_cards[human])} &nbsp; **{state.street}**, pot {state.pot}, '
                         f'to call {min(state.to_call, state.stacks[human])}', unsafe_allow_html=True)
             cols = st.columns(3, vertical_alignment='bottom')
             if 'f' in state.legal_actions:
@@ -252,7 +268,7 @@ def play_tab(policy):
             st.button('Next hand', on_click=start_hand, type='primary')
         st.metric(f'Session ({ss.completed} completed hands)', f'{ss.total / 2:+.1f} BB')
     with log:
-        st.caption('Hand log · heads-up no-limit, blinds 1/2, stacks reset each hand, positions alternate. PokerKit '
+        st.caption('Hand log: heads-up no-limit, blinds 1/2, stacks reset each hand, positions alternate. PokerKit '
                    "settles the hand; the bot samples its legal probabilities and uses the repo's fixed sizing.")
         st.code('\n'.join(ss.log), language=None, wrap_lines=True)
 
