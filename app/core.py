@@ -15,6 +15,22 @@ BOARD_SIZES = {'preflop': 0, 'flop': 3, 'turn': 4, 'river': 5}
 # Card index order documented in encoder.encode_cards: rank-major, suits c/d/h/s.
 CARDS = [rank + suit for rank in '23456789TJQKA' for suit in 'cdhs']
 
+# Default explorer spots (blinds 1/2, stacks 200, chips added per action as the encoder sees them).
+# 3 players, button = seat 2: button opens to 6, SB folds, BB calls; on the flop BB bets 6.
+# 2 players (HeadsUpGame convention, seat 1 = button/SB): button raises to 6, BB calls; on the
+# flop BB bets 6. In both the hero is the button and must respond.
+EXAMPLE_SPOTS = {
+    3: {'hero': 2, 'button': 2, 'pot': 19.0, 'stack': [199.0, 188.0, 194.0], 'bet': [0.0, 6.0, 0.0],
+        'active': [False, True, True], 'history': '2 cbr 6 preflop\n0 f 0 preflop\n1 cc 4 preflop\n1 cbr 6 flop'},
+    2: {'hero': 1, 'button': 1, 'pot': 18.0, 'stack': [188.0, 194.0], 'bet': [6.0, 0.0],
+        'active': [True, True], 'history': '1 cbr 5 preflop\n0 cc 4 preflop\n0 cbr 6 flop'},
+}
+
+
+def default_seats(config: EncodingConfig) -> int:
+    """Explorer starting table size: 2 for a heads-up model, otherwise 3 (never above the config)."""
+    return min(3, config.max_players)
+
 
 def parse_cards(text: str) -> list[str]:
     """'As Kh', 'AsKh' or 'as,kh' -> ['As', 'Kh']."""
@@ -132,18 +148,73 @@ def explain(state: PokerState, config: EncodingConfig = DEFAULT_CONFIG, policy=N
             'probabilities': policy.predict(state) if policy is not None else None}
 
 
+class ModelLoadError(ValueError):
+    """A checkpoint the app cannot use; the message says why, for the fallback notice."""
+
+
 def load_model(source: str | Path | bytes):
-    """(ActionPolicy, info) from a checkpoint path or uploaded bytes."""
+    """(ActionPolicy, info) from a checkpoint path or uploaded bytes; ModelLoadError if unusable."""
     import torch
     from pokerbot.learning.trainer import load_policy
 
-    opener = (lambda: io.BytesIO(source)) if isinstance(source, bytes) else (lambda: Path(source).expanduser())
-    checkpoint = torch.load(opener(), map_location='cpu', weights_only=True)
-    policy = load_policy(opener())
-    options = checkpoint.get('training_options', {})
-    return policy, {'encoding': policy.config.to_dict(), 'features': policy.config.feature_count,
-                    'hidden_dims': checkpoint['hidden_dims'], 'epoch': checkpoint.get('epoch'),
-                    'dataset_profile': options.get('dataset_profile'), 'demo_note': checkpoint.get('demo_note')}
+    if not isinstance(source, bytes):
+        path = Path(source).expanduser()
+        if not path.is_file():
+            raise ModelLoadError(f'Checkpoint not found: {path}')
+    opener = (lambda: io.BytesIO(source)) if isinstance(source, bytes) else (lambda: path)
+    try:
+        checkpoint = torch.load(opener(), map_location='cpu', weights_only=True)
+        policy = load_policy(opener())
+    except Exception as exc:  # torch/pickle errors, bad keys, version or shape mismatches
+        raise ModelLoadError(f'Unreadable or incompatible checkpoint ({type(exc).__name__}: {exc})') from exc
+    config = policy.config  # load_policy's strict load already rejects weights of the wrong width
+    try:
+        feature_layout(config)
+    except AssertionError as exc:
+        raise ModelLoadError(f'The explorer cannot lay out this encoding config: {exc}') from exc
+    options = checkpoint.get('training_options') or {}
+    validation = checkpoint.get('validation') or {}
+    return policy, {'encoding': config.to_dict(), 'features': config.feature_count,
+                    'max_players': config.max_players, 'history_length': config.history_length,
+                    'encoding_version': checkpoint['encoding_config'].get('encoding_version'),
+                    'heads_up': config.max_players == 2, 'hidden_dims': checkpoint['hidden_dims'],
+                    'epoch': checkpoint.get('epoch'), 'dataset_profile': options.get('dataset_profile'),
+                    'validation': {k: validation[k] for k in ('loss', 'accuracy', 'decision_count')
+                                   if k in validation},
+                    'demo_note': checkpoint.get('demo_note')}
+
+
+def model_label(info: dict, name: str) -> str:
+    """One line naming the loaded model, built only from keys present in the checkpoint."""
+    seats = 'heads-up (2 players)' if info['heads_up'] else f'up to {info["max_players"]} players'
+    parts = [seats, f'history {info["history_length"]}', f'{info["features"]} features']
+    if info.get('encoding_version') is not None:
+        parts.append(f'encoding v{info["encoding_version"]}')
+    if info.get('dataset_profile'):
+        parts.append(f'profile {info["dataset_profile"]}')
+    if info.get('epoch') is not None:
+        parts.append(f'best epoch {info["epoch"]}')
+    validation = info.get('validation') or {}
+    if 'loss' in validation:
+        parts.append(f'validation loss {validation["loss"]:.3f}')
+    if 'accuracy' in validation:
+        parts.append(f'validation accuracy {validation["accuracy"]:.1%}')
+    return f'{name}: ' + ', '.join(parts)
+
+
+def model_note(info: dict) -> str:
+    """How the app uses the model's seat count."""
+    if info['heads_up']:
+        return ('Heads-up model: the decision explorer and the play table both run with 2 players, '
+                'matching its training.')
+    return (f'{info["max_players"]}-seat model: the explorer allows 2 to {info["max_players"]} players, but '
+            'Play vs bot is heads-up, which is outside most of what this model was trained on.')
+
+
+def fallback_message(error: Exception) -> str:
+    return (f'Could not use this checkpoint. {str(error).rstrip(".")}. The app keeps running without a model: '
+            f'the explorer uses the default {DEFAULT_CONFIG.max_players}-seat layout ({DEFAULT_CONFIG.feature_count} '
+            'features) and shows no probabilities, and Play vs bot is off.')
 
 
 # Heads-up play: HeadsUpGame (PokerKit rules) plus the repo's policy_action/raise_size.

@@ -20,10 +20,6 @@ import table  # noqa: E402
 
 st.set_page_config(page_title='PokerBot demo', page_icon='♠', layout='wide')
 
-# Default explorer spot, 3 players, blinds 1/2, button = seat 2: button opens to 6, SB folds,
-# BB calls; on the flop BB bets 6 and the hero (button) must respond.
-EXAMPLE_SEATS = {'stack': [199.0, 188.0, 194.0], 'bet': [0.0, 6.0, 0.0], 'active': [False, True, True]}
-EXAMPLE_HISTORY = '2 cbr 6 preflop\n0 f 0 preflop\n1 cc 4 preflop\n1 cbr 6 flop'
 SUITS = {'c': '♣', 'd': '♦', 'h': '♥', 's': '♠'}
 TABLE = components.declare_component('poker_table', path=str(Path(__file__).parent / 'static' / 'table3d'))
 CSS = """<style>
@@ -95,10 +91,11 @@ def sidebar_model():
     try:
         policy, info = cached_model(source)
     except Exception as exc:  # show any load failure instead of crashing the demo
-        st.sidebar.error(f'Could not load checkpoint: {exc}')
+        st.sidebar.error(core.fallback_message(exc))
         return None, None
     name = upload.name if upload else Path(path).name
-    st.sidebar.success(f'Loaded: {name}')
+    st.sidebar.success(core.model_label(info, name))
+    st.sidebar.caption(('Uploaded file. ' if upload else f'Path: {path.strip()}. ') + core.model_note(info))
     if info['demo_note']:
         st.sidebar.warning(info['demo_note'])
     with st.sidebar.expander('Checkpoint details'):
@@ -116,7 +113,9 @@ def header(info):
     elif info['demo_note']:
         status = f'<span class="status toy">Toy demo model: <b>{html.escape(info["name"])}</b></span>'
     else:
-        status = f'<span class="status ok">Model: <b>{html.escape(info["name"])}</b></span>'
+        seats = 'heads-up' if info['heads_up'] else f'{info["max_players"]}-seat'
+        status = (f'<span class="status ok">Model: <b>{html.escape(info["name"])}</b> &middot; {seats}, '
+                  f'{info["features"]} features</span>')
     st.markdown(f'<div class="hero"><div><h1>{SPADE}PokerBot</h1><p>See what the network reads from a poker decision, '
                 f'then play heads-up against a saved checkpoint.</p></div>{status}</div>', unsafe_allow_html=True)
 
@@ -167,24 +166,28 @@ def decision_explorer(policy):
     config = policy.config if policy else core.DEFAULT_CONFIG
     inputs, view = st.columns([5, 7], gap='large')
     with inputs:
-        st.caption('Build a decision by hand. Seats are 0-based; the encoder reorders them starting at the hero.')
+        st.caption('Build a decision by hand. Seats are 0-based; the encoder reorders them starting at the hero.'
+                   + (' The loaded model is heads-up, so the table has 2 seats.' if config.max_players == 2 else ''))
         a, b = st.columns(2)
         hole = a.text_input('Hole cards', 'As Kh')
         street = b.selectbox('Street', STREET_ORDER, index=1)
         board = a.text_input('Board (3/4/5 cards after preflop)', '2c 7d Th')
         big_blind = b.number_input('Big blind (chips)', 1, value=2)
         a, b, c = st.columns(3)
-        seats = a.number_input('Players', 2, config.max_players, min(3, config.max_players))
-        hero = b.number_input('Hero seat', 0, seats - 1, min(2, seats - 1))
-        button = c.number_input('Button seat', 0, seats - 1, min(2, seats - 1))
-        pot = st.number_input('Pot (chips, incl. current bets)', 0.0, value=19.0)
-        rows = pd.DataFrame({'seat': range(seats), 'stack': [200.0] * seats, 'bet': [0.0] * seats,
-                             'active': [True] * seats})
-        if seats == 3:  # matches the default history below
-            rows.update(pd.DataFrame(EXAMPLE_SEATS))
+        if config.max_players == 2:  # a heads-up model only ever sees two seats
+            seats = a.number_input('Players', 2, 2, 2, disabled=True, help='Fixed by the heads-up model')
+        else:
+            seats = a.number_input('Players', 2, config.max_players, core.default_seats(config))
+        example = core.EXAMPLE_SPOTS.get(seats, {})
+        hero = b.number_input('Hero seat', 0, seats - 1, example.get('hero', min(2, seats - 1)))
+        button = c.number_input('Button seat', 0, seats - 1, example.get('button', min(2, seats - 1)))
+        pot = st.number_input('Pot (chips, incl. current bets)', 0.0, value=example.get('pot', 19.0),
+                              key=f'pot-{seats}')
+        rows = pd.DataFrame({'seat': range(seats), 'stack': example.get('stack', [200.0] * seats),
+                             'bet': example.get('bet', [0.0] * seats), 'active': example.get('active', [True] * seats)})
         seat_table = st.data_editor(rows, hide_index=True, disabled=['seat'], key=f'table-{seats}', width='stretch')
         history = st.text_area('Action history, oldest first: SEAT ACTION [CHIPS_ADDED] [STREET]',
-                               EXAMPLE_HISTORY if seats == 3 else '', height=120, key=f'history-{seats}')
+                               example.get('history', ''), height=120, key=f'history-{seats}')
         to_call = seat_table['bet'].max() - seat_table['bet'][hero]
         legal = st.multiselect('Legal actions (suggested from to-call and stack; edit freely)', ACTION_ORDER,
                                default=core.suggested_legal_actions(to_call, seat_table['stack'][hero]),
@@ -269,7 +272,9 @@ def play_tab(policy):
         st.metric(f'Session ({ss.completed} completed hands)', f'{ss.total / 2:+.1f} BB')
     with log:
         st.caption('Hand log: heads-up no-limit, blinds 1/2, stacks reset each hand, positions alternate. PokerKit '
-                   "settles the hand; the bot samples its legal probabilities and uses the repo's fixed sizing.")
+                   "settles the hand; the bot samples its legal probabilities and uses the repo's fixed sizing. "
+                   + ('The model was trained heads-up.' if policy.config.max_players == 2 else
+                      f'This {policy.config.max_players}-seat model is playing outside most of its training.'))
         st.code('\n'.join(ss.log), language=None, wrap_lines=True)
 
 
