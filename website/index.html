@@ -6,8 +6,11 @@
   <title>Poker AI Bot: STAT 3654 Team 1</title>
   <meta name="description" content="Poker AI Bot: a supervised neural network that predicts the action a human poker player takes from what they can see before acting. STAT 3654, Virginia Tech, Fall 2026, Team 1.">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,15 +29,66 @@
         </ul>
       </nav>
     </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
   </header>
 
-  <main id="main" tabindex="-1">
-<div class="container">
-  <p class="eyebrow">STAT 3654 &middot; Virginia Tech &middot; Fall 2026 &middot; Team 1</p>
-  <h1>Poker AI Bot</h1>
-  <p class="lede">A supervised neural network that predicts the action a human poker player takes, given only what that player can see right before acting.</p>
-  <p class="small muted">Project status: the results on this site are <strong>preliminary</strong>. They come from a 3-epoch CPU verification run of the pipeline, not from a final training run.</p>
-</div>
+  <main id="main" class="main--flush" tabindex="-1">
+<section class="hero" data-hero aria-labelledby="hero-title">
+  <div class="hero-stage" aria-hidden="true">
+    <div class="hero-art">
+        <svg class="hero-fallback" viewBox="0 0 640 440" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <symbol id="hs-c" viewBox="0 0 100 100"><path d="M50 4a21 21 0 0 1 17.6 32.5A21 21 0 1 1 55 64q2 22 15 32H30q13-10 15-32a21 21 0 1 1-12.6-27.5A21 21 0 0 1 50 4z"/></symbol>
+            <symbol id="hs-d" viewBox="0 0 100 100"><path d="M50 2 88 50 50 98 12 50z"/></symbol>
+            <symbol id="hs-h" viewBox="0 0 100 100"><path d="M50 92C22 72 4 56 4 33 4 16 16 6 30 6c9 0 16 5 20 12 4-7 11-12 20-12 14 0 26 10 26 27 0 23-18 39-46 59z"/></symbol>
+            <symbol id="hs-s" viewBox="0 0 100 100"><path d="M50 4C60 22 96 38 96 62c0 15-11 24-24 24-8 0-14-4-18-9q2 13 14 19H32q12-6 14-19c-4 5-10 9-18 9C15 86 4 77 4 62 4 38 40 22 50 4z"/></symbol>
+          </defs>
+          <ellipse cx="320" cy="262" rx="300" ry="152" fill="#24170f"/>
+          <ellipse cx="320" cy="256" rx="282" ry="140" fill="#1e5a43"/>
+          <ellipse cx="320" cy="256" rx="202" ry="94" fill="none" stroke="#3d7a60" stroke-width="2"/>
+          <g transform="translate(186 196)"><rect width="50" height="62" rx="5" fill="#f7f5ef"/><text x="9" y="19" font-size="15" font-weight="700" fill="#1c211e" text-anchor="middle">2</text><use href="#hs-c" x="3" y="22" width="12" height="12" fill="#1c211e"/><use href="#hs-c" x="16" y="24" width="28" height="28" fill="#1c211e"/></g>
+          <g transform="translate(242 196)"><rect width="50" height="62" rx="5" fill="#f7f5ef"/><text x="9" y="19" font-size="15" font-weight="700" fill="#b3261e" text-anchor="middle">3</text><use href="#hs-d" x="3" y="22" width="12" height="12" fill="#b3261e"/><use href="#hs-d" x="16" y="24" width="28" height="28" fill="#b3261e"/></g>
+          <g transform="translate(298 196)"><rect width="50" height="62" rx="5" fill="#f7f5ef"/><text x="9" y="19" font-size="15" font-weight="700" fill="#b3261e" text-anchor="middle">4</text><use href="#hs-h" x="3" y="22" width="12" height="12" fill="#b3261e"/><use href="#hs-h" x="16" y="24" width="28" height="28" fill="#b3261e"/></g>
+          <g transform="translate(354 196)"><rect width="50" height="62" rx="5" fill="#f7f5ef"/><rect x="4" y="4" width="42" height="54" rx="3" fill="#1e4d3b"/><rect x="7" y="7" width="36" height="48" rx="2" fill="none" stroke="#d9a93a" stroke-width="1.5"/></g>
+          <g transform="translate(410 196)"><rect width="50" height="62" rx="5" fill="#f7f5ef"/><rect x="4" y="4" width="42" height="54" rx="3" fill="#1e4d3b"/><rect x="7" y="7" width="36" height="48" rx="2" fill="none" stroke="#d9a93a" stroke-width="1.5"/></g>
+          <g transform="translate(118 270)"><rect x="-26" y="0" width="52" height="9" fill="#d9a93a"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(118 261)"><rect x="-26" y="0" width="52" height="9" fill="#d9a93a"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(118 252)"><rect x="-26" y="0" width="52" height="9" fill="#d9a93a"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(118 243)"><rect x="-26" y="0" width="52" height="9" fill="#d9a93a"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(118 234)"><rect x="-26" y="0" width="52" height="9" fill="#d9a93a"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(118 225)"><rect x="-26" y="0" width="52" height="9" fill="#d9a93a"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(176 318)"><rect x="-26" y="0" width="52" height="9" fill="#1c211e"/><rect x="-22" y="0" width="6" height="9" fill="#d9a93a"/><rect x="-8" y="0" width="6" height="9" fill="#d9a93a"/><rect x="6" y="0" width="6" height="9" fill="#d9a93a"/><rect x="18" y="0" width="6" height="9" fill="#d9a93a"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#1c211e"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#1c211e"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#d9a93a" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(176 309)"><rect x="-26" y="0" width="52" height="9" fill="#1c211e"/><rect x="-22" y="0" width="6" height="9" fill="#d9a93a"/><rect x="-8" y="0" width="6" height="9" fill="#d9a93a"/><rect x="6" y="0" width="6" height="9" fill="#d9a93a"/><rect x="18" y="0" width="6" height="9" fill="#d9a93a"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#1c211e"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#1c211e"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#d9a93a" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(176 300)"><rect x="-26" y="0" width="52" height="9" fill="#1c211e"/><rect x="-22" y="0" width="6" height="9" fill="#d9a93a"/><rect x="-8" y="0" width="6" height="9" fill="#d9a93a"/><rect x="6" y="0" width="6" height="9" fill="#d9a93a"/><rect x="18" y="0" width="6" height="9" fill="#d9a93a"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#1c211e"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#1c211e"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#d9a93a" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(176 291)"><rect x="-26" y="0" width="52" height="9" fill="#f7f5ef"/><rect x="-22" y="0" width="6" height="9" fill="#1e4d3b"/><rect x="-8" y="0" width="6" height="9" fill="#1e4d3b"/><rect x="6" y="0" width="6" height="9" fill="#1e4d3b"/><rect x="18" y="0" width="6" height="9" fill="#1e4d3b"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#f7f5ef"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#f7f5ef"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#1e4d3b" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(176 282)"><rect x="-26" y="0" width="52" height="9" fill="#f7f5ef"/><rect x="-22" y="0" width="6" height="9" fill="#1e4d3b"/><rect x="-8" y="0" width="6" height="9" fill="#1e4d3b"/><rect x="6" y="0" width="6" height="9" fill="#1e4d3b"/><rect x="18" y="0" width="6" height="9" fill="#1e4d3b"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#f7f5ef"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#f7f5ef"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#1e4d3b" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(520 300)"><rect x="-26" y="0" width="52" height="9" fill="#7fc3a2"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(520 291)"><rect x="-26" y="0" width="52" height="9" fill="#7fc3a2"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(520 282)"><rect x="-26" y="0" width="52" height="9" fill="#7fc3a2"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(520 273)"><rect x="-26" y="0" width="52" height="9" fill="#7fc3a2"/><rect x="-22" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="-8" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="6" y="0" width="6" height="9" fill="#f7f5ef"/><rect x="18" y="0" width="6" height="9" fill="#f7f5ef"/><ellipse cx="0" cy="9" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="26" ry="9" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="15" ry="5" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(282 318) rotate(-9)"><rect x="-46" y="-64" width="92" height="128" rx="8" fill="#f7f5ef" stroke="#d8d3c6" stroke-width="1.5"/><text x="-32" y="-34" font-size="26" font-weight="700" fill="#1c211e" text-anchor="middle">A</text><use href="#hs-s" x="-41" y="-28" width="18" height="18" fill="#1c211e"/><use href="#hs-s" x="-22" y="-14" width="52" height="52" fill="#1c211e"/></g>
+          <g transform="translate(350 322) rotate(8)"><rect x="-46" y="-64" width="92" height="128" rx="8" fill="#f7f5ef" stroke="#d8d3c6" stroke-width="1.5"/><text x="-32" y="-34" font-size="26" font-weight="700" fill="#b3261e" text-anchor="middle">K</text><use href="#hs-h" x="-41" y="-28" width="18" height="18" fill="#b3261e"/><use href="#hs-h" x="-22" y="-14" width="52" height="52" fill="#b3261e"/></g>
+          <g transform="translate(470 92) rotate(-18)"><ellipse cx="0" cy="4" rx="24" ry="11" fill="#f7f5ef" opacity="0.75"/><ellipse cx="0" cy="0" rx="24" ry="11" fill="#f7f5ef"/><ellipse cx="0" cy="0" rx="14" ry="6" fill="none" stroke="#1e4d3b" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(560 150) rotate(14)"><ellipse cx="0" cy="4" rx="24" ry="11" fill="#d9a93a" opacity="0.75"/><ellipse cx="0" cy="0" rx="24" ry="11" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="14" ry="6" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(150 118) rotate(20)"><ellipse cx="0" cy="4" rx="24" ry="11" fill="#1c211e" opacity="0.75"/><ellipse cx="0" cy="0" rx="24" ry="11" fill="#1c211e"/><ellipse cx="0" cy="0" rx="14" ry="6" fill="none" stroke="#d9a93a" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(84 180) rotate(-10)"><ellipse cx="0" cy="4" rx="24" ry="11" fill="#7fc3a2" opacity="0.75"/><ellipse cx="0" cy="0" rx="24" ry="11" fill="#7fc3a2"/><ellipse cx="0" cy="0" rx="14" ry="6" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+          <g transform="translate(398 60) rotate(8)"><ellipse cx="0" cy="4" rx="24" ry="11" fill="#d9a93a" opacity="0.75"/><ellipse cx="0" cy="0" rx="24" ry="11" fill="#d9a93a"/><ellipse cx="0" cy="0" rx="14" ry="6" fill="none" stroke="#f7f5ef" stroke-width="2" stroke-dasharray="4 4"/></g>
+        </svg>
+    </div>
+  </div>
+  <div class="hero-inner container--wide">
+    <div class="hero-copy">
+      <p class="eyebrow">STAT 3654 &middot; Virginia Tech &middot; Fall 2026 &middot; Team 1</p>
+      <h1 id="hero-title">Poker AI Bot</h1>
+      <p class="lede">A supervised neural network that predicts the action a human poker player takes, given only what that player can see right before acting.</p>
+      <p class="hero-status">Project status: the results on this site are <strong>preliminary</strong>. They come from a 3-epoch CPU verification run of the pipeline, not from a final training run.</p>
+      <p class="hero-actions">
+        <a class="btn btn--primary" href="#pipeline">Explore the pipeline</a>
+        <a class="btn btn--ghost" href="methodology.html#explorer">Try the encoding explorer</a>
+      </p>
+    </div>
+  </div>
+</section>
 
 <section class="container" aria-labelledby="problem">
   <h2 id="problem">The problem</h2>
@@ -53,7 +107,7 @@
 
 <section class="container--wide" aria-labelledby="pipeline">
   <h2 id="pipeline">Pipeline</h2>
-  <figure class="pipeline">
+  <figure class="pipeline" data-pipeline-static>
     <svg class="pipeline-wide" viewBox="0 0 1100 160" role="img" aria-labelledby="pw-title pw-desc" xmlns="http://www.w3.org/2000/svg">
       <title id="pw-title">Training and inference pipeline</title>
       <desc id="pw-desc">Seven steps from left to right: 1, PHH and PHHS hand histories; 2, parse and deduplicate source hands; 3, replay hands into pre-action decision states; 4, encode each state as a 644-feature vector plus a legal-action mask and a label; 5, a multilayer perceptron with layers 644, 256, 128 and 3; 6, the validation-selected checkpoint; 7, probabilities over the legal actions.</desc>
@@ -146,16 +200,88 @@
     </svg>
     <figcaption>From raw hand histories to action probabilities. Steps 1 to 4 are described on the <a href="data.html">Data</a> and <a href="methodology.html#encoding">Methodology</a> pages; steps 5 to 7 under <a href="methodology.html#model">Model</a> and <a href="methodology.html#training">Training</a>.</figcaption>
   </figure>
+
+  <div class="pipe" data-pipeline hidden>
+    <p class="pipe-hint">Select a stage to see what happens there. Arrow keys move between stages.</p>
+    <ol class="pipe-track" role="tablist" aria-label="Pipeline stages">
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-1" aria-controls="pipe-panel-1" aria-selected="true"><span class="pipe-num">01</span><span class="pipe-name">PHH / PHHS hand histories</span></button>
+      </li>
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-2" aria-controls="pipe-panel-2" aria-selected="false" tabindex="-1"><span class="pipe-num">02</span><span class="pipe-name">Parse + deduplicate</span></button>
+      </li>
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-3" aria-controls="pipe-panel-3" aria-selected="false" tabindex="-1"><span class="pipe-num">03</span><span class="pipe-name">Decision states</span></button>
+      </li>
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-4" aria-controls="pipe-panel-4" aria-selected="false" tabindex="-1"><span class="pipe-num">04</span><span class="pipe-name">644-feature encoding</span></button>
+      </li>
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-5" aria-controls="pipe-panel-5" aria-selected="false" tabindex="-1"><span class="pipe-num">05</span><span class="pipe-name">MLP 644-256-128-3</span></button>
+      </li>
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-6" aria-controls="pipe-panel-6" aria-selected="false" tabindex="-1"><span class="pipe-num">06</span><span class="pipe-name">Checkpoint</span></button>
+      </li>
+      <li class="pipe-stage" role="presentation">
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-7" aria-controls="pipe-panel-7" aria-selected="false" tabindex="-1"><span class="pipe-num">07</span><span class="pipe-name">Legal-action probabilities</span></button>
+      </li>
+    </ol>
+    <div class="pipe-panels">
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-1" aria-labelledby="pipe-tab-1" tabindex="0">
+        <p class="pipe-panel-step">Stage 1 of 7</p>
+        <h3>Hand histories</h3>
+        <p>Recorded human hands from the public Poker Hand History (PHH) dataset of the University of Toronto Computer Poker Student Research Group. The parser reads raw <code>.phh</code> and <code>.phhs</code> files, plus optional prepared <code>.jsonl</code> hands.</p>
+        <p><a class="arrow-link" href="data.html#source">Data: source</a></p>
+      </div>
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-2" aria-labelledby="pipe-tab-2" tabindex="0" hidden>
+        <p class="pipe-panel-step">Stage 2 of 7</p>
+        <h3>Parse and deduplicate</h3>
+        <p>Betting must follow clockwise order, and logs that end with a decision still outstanding are rejected. Source hands are deduplicated before any examples are produced; conflicting copies of the same site hand stop the run.</p>
+        <p><a class="arrow-link" href="data.html#eligibility">Data: from hands to examples</a></p>
+      </div>
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-3" aria-labelledby="pipe-tab-3" tabindex="0" hidden>
+        <p class="pipe-panel-step">Stage 3 of 7</p>
+        <h3>Replay into decision states</h3>
+        <p>Each hand is replayed action by action. A snapshot is taken immediately before each decision by a player whose two hole cards are known, and it holds only that player's cards plus public information.</p>
+        <p><a class="arrow-link" href="data.html#eligibility">Data: which decisions are labeled</a></p>
+      </div>
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-4" aria-labelledby="pipe-tab-4" tabindex="0" hidden>
+        <p class="pipe-panel-step">Stage 4 of 7</p>
+        <h3>Encode</h3>
+        <p>Encoder version 2 turns each snapshot into a 644-value feature vector, a separate legal-action mask and a separate label. The observed action is never part of the input.</p>
+        <p><a class="arrow-link" href="methodology.html#explorer">Try the encoding explorer</a></p>
+      </div>
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-5" aria-labelledby="pipe-tab-5" tabindex="0" hidden>
+        <p class="pipe-panel-step">Stage 5 of 7</p>
+        <h3>Multilayer perceptron</h3>
+        <p>A feedforward network: Linear(644, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3). It has 198,403 trainable parameters and no recurrent state, attention, dropout or batch normalization.</p>
+        <p><a class="arrow-link" href="methodology.html#mlp-demo">See the network and masking demo</a></p>
+      </div>
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-6" aria-labelledby="pipe-tab-6" tabindex="0" hidden>
+        <p class="pipe-panel-step">Stage 6 of 7</p>
+        <h3>Validation-selected checkpoint</h3>
+        <p>Training uses Adam (learning rate 0.001), batch size 64 and early stopping after 5 epochs without improvement in validation loss. The checkpoint with the lowest validation loss is saved as <code>best.pt</code> and evaluated once on the test split.</p>
+        <p><a class="arrow-link" href="methodology.html#training">Methodology: training</a></p>
+      </div>
+      <div class="pipe-panel" role="tabpanel" id="pipe-panel-7" aria-labelledby="pipe-tab-7" tabindex="0" hidden>
+        <p class="pipe-panel-step">Stage 7 of 7</p>
+        <h3>Probabilities over legal actions</h3>
+        <p>Logits of illegal actions are set to negative infinity before the softmax, so those actions get probability exactly 0. <code>load_policy(...).predict(state)</code> returns probabilities only; it does not choose or execute an action.</p>
+        <p><a class="arrow-link" href="methodology.html#masking">Methodology: legal-action masking</a></p>
+      </div>
+    </div>
+  </div>
+  <noscript><p class="widget-note">With JavaScript on, each stage of this diagram can be selected for a short explanation.</p></noscript>
 </section>
 
 <section class="container--wide" aria-labelledby="facts">
   <h2 id="facts">At a glance</h2>
   <dl class="facts">
-    <div><dt>3</dt><dd>actions: fold, check/call, bet/raise</dd></div>
-    <div><dt>644</dt><dd>input features (10 seats, 20 history actions)</dd></div>
-    <div><dt>256 / 128</dt><dd>hidden units in the MLP (two hidden layers)</dd></div>
-    <div><dt>198,403</dt><dd>trainable parameters</dd></div>
-    <div><dt>82</dt><dd>automated tests in the documented verification</dd></div>
+    <div><dt data-countup>3</dt><dd>actions: fold, check/call, bet/raise</dd></div>
+    <div><dt data-countup>644</dt><dd>input features (10 seats, 20 history actions)</dd></div>
+    <div><dt data-countup>256 / 128</dt><dd>hidden units in the MLP (two hidden layers)</dd></div>
+    <div><dt data-countup>198,403</dt><dd>trainable parameters</dd></div>
+    <div><dt data-countup>82</dt><dd>automated tests in the documented verification</dd></div>
   </dl>
 </section>
 
@@ -172,8 +298,8 @@
 <section class="container--wide" aria-labelledby="explore">
   <h2 id="explore">Explore the project</h2>
   <ul class="cards">
-    <li><a class="card" href="data.html"><h3>Data</h3><p>The public PHH hand-history dataset, which decisions qualify as training examples, and the hand-level splits.</p></a></li>
-    <li><a class="card" href="methodology.html"><h3>Methodology</h3><p>How a game state becomes 644 numbers, the network, legal-action masking and training.</p></a></li>
+    <li><a class="card" href="data.html"><h3>Data</h3><p>The public PHH hand-history dataset, which decisions qualify as training examples, and the hand-level splits, with a chart of the split sizes.</p></a></li>
+    <li><a class="card" href="methodology.html"><h3>Methodology</h3><p>How a game state becomes 644 numbers, the network, legal-action masking and training. Includes an interactive encoding explorer.</p></a></li>
     <li><a class="card" href="results.html"><h3>Results</h3><p>Preliminary numbers from the verification run, and what they do and do not show.</p></a></li>
     <li><a class="card" href="ethics.html"><h3>Ethics</h3><p>Misuse risk around real-money poker, data and privacy, bias in the data, and our mitigations.</p></a></li>
     <li><a class="card" href="demo.html"><h3>Demo</h3><p>A planned web demo, and the terminal play mode that exists in the repository today.</p></a></li>
