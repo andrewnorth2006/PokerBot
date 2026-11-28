@@ -114,45 +114,14 @@ Missing information is marked in the pages as a highlighted `<mark class="todo">
 | `demo.html` | 2 (live demo URL, screenshot) |
 | `team.html` | 8 (3 contribution percentages, roles, repo access, paper, slides, demo link) |
 
-## Publishing with GitHub Pages
+## Hosting
 
-GitHub's Pages settings only let a branch deploy serve from `/` (root) or `/docs`, not from `/website`. Two options:
+The site deploys from `website/` (excluding `website/dev/`) to GitHub Pages at https://andrewnorth2006.github.io/PokerBot/ through [`.github/workflows/pages.yml`](../.github/workflows/pages.yml). The workflow only runs on the default branch `main`: on pushes that touch `website/**` or the workflow file, or when started by hand from the Actions tab.
 
-**(a) GitHub Actions (keeps the `website/` folder).** In Settings > Pages, set Source to "GitHub Actions", then add a workflow such as `.github/workflows/pages.yml` (not included in this change):
+One-time setup (repo admin, Andrew):
 
-```yaml
-name: Deploy website
-on:
-  push:
-    branches: [main]
-    paths: ["website/**"]
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: website
-      - id: deployment
-        uses: actions/deploy-pages@v4
-```
+1. In Settings > Pages > Build and deployment, set Source to "GitHub Actions".
+2. Merge this change into `andrew-max-additions`, then get it onto `main` (merge `andrew-max-additions` into `main`, or otherwise land the workflow there).
+3. After the workflow succeeds on `main`, the site is live at https://andrewnorth2006.github.io/PokerBot/.
 
-**(b) Move to `/docs`.** Copy or move the contents of `website/` into `docs/` and choose "Deploy from a branch", folder `/docs`. Note that `docs/` already holds project documentation, so the site files would sit next to it.
-
-Before enabling Pages, keep in mind:
-
-- The repository is private. Pages for private repositories requires a GitHub plan that supports it.
-- A Pages site is public on the internet even when the repository is private. The team should decide whether that is acceptable.
+Local preview is unchanged: `cd website && python3 -m http.server 8000`.
