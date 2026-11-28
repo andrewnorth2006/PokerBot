@@ -19,14 +19,17 @@ A Streamlit app on top of `src/pokerbot` (CPU only).
 
   Without a model the explorer uses the standard human setup (`max_players=10`,
   `history_length=20`, 644 features). With a model it uses the encoding config stored in the
-  checkpoint.
+  checkpoint: seat count, seat table, heatmap and table all follow it. A heads-up model
+  (`max_players=2`, e.g. 444 features with 20 history slots) fixes the explorer at 2 players and
+  starts from a heads-up example spot.
 - **Play vs bot**: heads-up hands against the loaded model, drawn on the same 3D table with
   animated dealing, chips tossed in for bets, folds slid to the muck, board cards flipping, a
   showdown reveal, and the pot pushed to the winner (see [The 3D table](#the-3d-table)). The game is the repo's `HeadsUpGame` (PokerKit rules and payouts)
   with `policy_action` sampling and the fixed `raise_size` rule, the same as `src/play.py`. The
   bot's cards are never sent to the browser before showdown. This tab needs a model. Any
-  checkpoint works, since every encoding config has at least two seats; a 10-seat model playing
-  heads-up is outside what it was mostly trained on.
+  checkpoint works, since every encoding config has at least two seats. A heads-up model plays
+  exactly the setup it was trained on; a 10-seat model playing heads-up is outside what it was
+  mostly trained on, and the app says so.
 
 | File | Role |
 | --- | --- |
@@ -51,7 +54,7 @@ adds `src` to the import path itself, so `PYTHONPATH=src` is optional.
 
 ## Choosing a model
 
-No checkpoint is committed. Either:
+No checkpoint is committed on this branch. Either:
 
 - set `POKERBOT_CHECKPOINT=/path/to/best.pt` before starting the app (prefills the sidebar path),
 - type a path in the sidebar, or
@@ -60,6 +63,32 @@ No checkpoint is committed. Either:
 Real models come from the training commands in
 [docs/TRAINING_AND_PLAY.md](../docs/TRAINING_AND_PLAY.md) (`src/train_human.py` or
 `src/train_robot.py`, which write `best.pt` to the chosen `--output-dir`).
+
+Once loaded, the sidebar names the model: file name, seat count ("heads-up (2 players)" or
+"up to N players"), history length, feature count, encoding version, and the dataset profile,
+best epoch and validation loss/accuracy when the checkpoint stores them (nothing is filled in
+when it does not). If the checkpoint is missing, unreadable, or its weights do not match its
+encoding config, the sidebar says why and the app keeps running without a model (default
+10-seat explorer, no probabilities, play off).
+
+### The robot heads-up pilot checkpoint
+
+Andrew's pilot run (`robot-headsup` profile, `max_players=2`, `history_length=20`, encoding v2,
+444 features) is `data/training/robot-pilot/best.pt` on the `andrew` branch. It is not part of
+this branch. To try it without merging that branch, copy just the file into your working tree
+(it stays untracked; do not commit it here):
+
+```bash
+git fetch origin andrew
+git checkout origin/andrew -- data/training/robot-pilot/best.pt
+git restore --staged data/training/robot-pilot/best.pt   # keep it out of your next commit
+POKERBOT_CHECKPOINT=data/training/robot-pilot/best.pt PYTHONPATH=src streamlit run app/streamlit_app.py
+```
+
+Or write it anywhere outside the repo with
+`git show origin/andrew:data/training/robot-pilot/best.pt > /tmp/best.pt`. Once that branch is
+merged the file is in the tree and only the last command is needed. Because the model is
+heads-up, the app runs the decision explorer and the play table in 2-player mode.
 
 ### Toy demo model (seconds on CPU)
 
@@ -150,6 +179,12 @@ python -m pytest tests/test_app_core.py tests/test_web_app_smoke.py
 `test_app_core.py` covers the pure logic: encoding layout, inputs, model probabilities, the
 feature grid, and the table JSON, including that opponent cards stay hidden until showdown.
 `test_web_app_smoke.py` checks the Plotly figures and runs the app with `streamlit.testing.v1.AppTest`
-(skipped if Streamlit or Plotly is not installed). The 3D component is JavaScript; it was checked by
+(skipped if Streamlit or Plotly is not installed), including a heads-up checkpoint and an unusable
+one. The checkpoints in these tests are tiny untrained ones written with `save_checkpoint`. To also
+check a real checkpoint, point `POKERBOT_CHECKPOINT` at it; those tests are skipped otherwise:
+
+```bash
+POKERBOT_CHECKPOINT=data/training/robot-pilot/best.pt python -m pytest tests/test_app_core.py tests/test_web_app_smoke.py
+``` The 3D component is JavaScript; it was checked by
 driving the running app in headless Chrome with SwiftShader WebGL (full hands, rest heights of
 chips and cards, console errors), with reduced motion, and with WebGL disabled.
