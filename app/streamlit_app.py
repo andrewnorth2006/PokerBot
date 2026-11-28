@@ -1,0 +1,267 @@
+"""PokerBot demo: PYTHONPATH=src streamlit run app/streamlit_app.py"""
+
+import html
+import os
+from pathlib import Path
+import random
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+import streamlit.components.v1 as components  # noqa: E402
+
+import charts  # noqa: E402
+import core  # noqa: E402
+from pokerbot.encoding.encoder import ACTION_ORDER, STREET_ORDER  # noqa: E402
+from pokerbot.play.environment import raise_size  # noqa: E402
+import table  # noqa: E402
+
+st.set_page_config(page_title='PokerBot demo', page_icon='♠', layout='wide')
+
+# Default explorer spot, 3 players, blinds 1/2, button = seat 2: button opens to 6, SB folds,
+# BB calls; on the flop BB bets 6 and the hero (button) must respond.
+EXAMPLE_SEATS = {'stack': [199.0, 188.0, 194.0], 'bet': [0.0, 6.0, 0.0], 'active': [False, True, True]}
+EXAMPLE_HISTORY = '2 cbr 6 preflop\n0 f 0 preflop\n1 cc 4 preflop\n1 cbr 6 flop'
+SUITS = {'c': '♣', 'd': '♦', 'h': '♥', 's': '♠'}
+TABLE = components.declare_component('poker_table', path=str(Path(__file__).parent / 'static' / 'table3d'))
+CSS = """<style>
+.block-container { padding-top: 2.2rem; max-width: 1440px; }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 18px 26px; border-radius: 18px; margin-bottom: 6px; border: 1px solid rgba(227,180,72,.22);
+  background: radial-gradient(120% 160% at 0% 0%, #1d5a40 0%, #0f2a20 48%, #0a1612 100%); }
+.hero h1 { margin: 0; padding: 0; font-size: 2.2rem; letter-spacing: .02em; color: transparent;
+  background: linear-gradient(90deg, #f4d27a, #e3b448 45%, #fff3cf); -webkit-background-clip: text; background-clip: text; }
+.hero p { margin: 2px 0 0; color: #9fb3a8; }
+.pill { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.pill.ok { color: #8fe0b5; background: rgba(46,160,96,.14); border: 1px solid rgba(46,160,96,.45); }
+.pill.toy { color: #f4d27a; background: rgba(227,180,72,.12); border: 1px solid rgba(227,180,72,.45); }
+.pill.none { color: #b5c2bb; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); }
+div[data-testid="stMetric"] { background: #13261f; border: 1px solid rgba(255,255,255,.07); border-radius: 14px;
+  padding: 10px 16px; }
+div[data-testid="stMetricValue"] { color: #f4d27a; }
+.stTabs [data-baseweb="tab-list"] { gap: 4px; }
+.stTabs [data-baseweb="tab"] { padding: 8px 18px; font-weight: 600; }
+.chips span { display: inline-block; padding: 3px 12px; border-radius: 999px; margin: 0 6px 6px 0; font-weight: 700;
+  font-size: .85rem; }
+.chips .on { color: #8fd3ef; background: rgba(79,179,217,.14); border: 1px solid rgba(79,179,217,.45); }
+.chips .off { color: #6f7f77; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08);
+  text-decoration: line-through; }
+.pcard { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 52px; margin-right: 6px;
+  border-radius: 7px; background: #fbfaf6; color: #1b1f24; font-weight: 800; font-size: 1.05rem;
+  box-shadow: 0 3px 10px rgba(0,0,0,.45); }
+.pcard.red { color: #c0262d; }
+.section { margin: 1.4rem 0 .4rem; font-size: 1.25rem; font-weight: 700; color: #e8efea; }
+.section small { color: #9fb3a8; font-weight: 400; font-size: .85rem; margin-left: 8px; }
+</style>"""
+
+
+@st.cache_resource(show_spinner='Loading model...')
+def cached_model(source):
+    return core.load_model(source)
+
+
+def poker_table(state: dict, key: str, height: int = 480):
+    """The three.js table (2D fallback without WebGL); see app/static/table3d."""
+    TABLE(table=state, height=height, key=key, default=None)
+
+
+def cards_html(cards) -> str:
+    return ''.join(f'<span class="pcard{" red" if c[1] in "dh" else ""}">{"10" if c[0] == "T" else c[0]}'
+                   f'{SUITS[c[1]]}</span>' for c in cards)
+
+
+def sidebar_model():
+    st.sidebar.header('Model')
+    path = st.sidebar.text_input('Checkpoint path (best.pt)', os.environ.get('POKERBOT_CHECKPOINT', ''))
+    upload = st.sidebar.file_uploader('...or upload a .pt checkpoint', type=['pt'])
+    source = upload.getvalue() if upload else path.strip()
+    if not source:
+        st.sidebar.info('No model loaded. The encoding view still works; probabilities and play need a model.')
+        return None, None
+    try:
+        policy, info = cached_model(source)
+    except Exception as exc:  # show any load failure instead of crashing the demo
+        st.sidebar.error(f'Could not load checkpoint: {exc}')
+        return None, None
+    name = upload.name if upload else Path(path).name
+    st.sidebar.success(f'Loaded: {name}')
+    if info['demo_note']:
+        st.sidebar.warning(info['demo_note'])
+    with st.sidebar.expander('Checkpoint details'):
+        st.json(info)
+    return policy, {**info, 'name': name}
+
+
+def header(info):
+    if info is None:
+        pill = '<span class="pill none">No model loaded</span>'
+    elif info['demo_note']:
+        pill = f'<span class="pill toy">Toy demo model · {html.escape(info["name"])}</span>'
+    else:
+        pill = f'<span class="pill ok">Model · {html.escape(info["name"])}</span>'
+    st.markdown(f'<div class="hero"><div><h1>♠ PokerBot</h1><p>See what the network reads from a poker decision, '
+                f'then play heads-up against a saved checkpoint.</p></div>{pill}</div>', unsafe_allow_html=True)
+
+
+def legal_chips(mask) -> str:
+    return '<div class="chips">' + ''.join(f'<span class="{"on" if ok else "off"}">{core.ACTION_NAMES[a]}</span>'
+                                           for a, ok in mask.items()) + '</div>'
+
+
+def probabilities_panel(probabilities, mask, policy, empty_message):
+    if probabilities is not None:
+        st.plotly_chart(charts.probability_figure(probabilities, mask), width='stretch',
+                        config={'displayModeBar': False})
+    elif policy is None:
+        st.info('No model loaded: load a checkpoint in the sidebar to see action probabilities.')
+    else:
+        st.warning(empty_message)
+
+
+def encoding_panel(result, config):
+    features, labels = result['features'], result['labels']
+    st.markdown('<div class="section">Encoding<small>what the network receives for this decision</small></div>',
+                unsafe_allow_html=True)
+    cols = st.columns(4)
+    cols[0].metric('Features', len(features))
+    cols[1].metric('Nonzero', sum(v != 0 for v in features))
+    cols[2].metric('Seat slots', config.max_players)
+    cols[3].metric('History slots', config.history_length)
+    names = [s['segment'] for s in result['segments']]
+    chosen = st.pills('Sections', names, selection_mode='multi', default=names, key='sections')
+    rows = [row for row in core.feature_grid(config) if row['segment'] in chosen]
+    if rows:
+        st.plotly_chart(charts.encoding_figure(features, labels, rows), width='stretch',
+                        config={'displayModeBar': False})
+    else:
+        st.info('Select at least one section.')
+    st.caption('Seats are relative to the hero (hero, hero+1, ... clockwise); chip amounts are in big blinds; '
+               'history rows run oldest (h01) to newest and are left-padded with zeros. Hover a cell for its name.')
+    frame = pd.DataFrame({'index': range(len(features)), 'feature': labels, 'value': features})
+    left, right = st.columns(2)
+    left.caption('Segments')
+    left.dataframe(pd.DataFrame(result['segments']), hide_index=True, width='stretch')
+    right.caption('Nonzero features')
+    right.dataframe(frame[frame.value != 0], hide_index=True, width='stretch')
+
+
+def decision_explorer(policy):
+    config = policy.config if policy else core.DEFAULT_CONFIG
+    inputs, view = st.columns([5, 7], gap='large')
+    with inputs:
+        st.caption('Build a decision by hand. Seats are 0-based; the encoder reorders them starting at the hero.')
+        a, b = st.columns(2)
+        hole = a.text_input('Hole cards', 'As Kh')
+        street = b.selectbox('Street', STREET_ORDER, index=1)
+        board = a.text_input('Board (3/4/5 cards after preflop)', '2c 7d Th')
+        big_blind = b.number_input('Big blind (chips)', 1, value=2)
+        a, b, c = st.columns(3)
+        seats = a.number_input('Players', 2, config.max_players, min(3, config.max_players))
+        hero = b.number_input('Hero seat', 0, seats - 1, min(2, seats - 1))
+        button = c.number_input('Button seat', 0, seats - 1, min(2, seats - 1))
+        pot = st.number_input('Pot (chips, incl. current bets)', 0.0, value=19.0)
+        rows = pd.DataFrame({'seat': range(seats), 'stack': [200.0] * seats, 'bet': [0.0] * seats,
+                             'active': [True] * seats})
+        if seats == 3:  # matches the default history below
+            rows.update(pd.DataFrame(EXAMPLE_SEATS))
+        seat_table = st.data_editor(rows, hide_index=True, disabled=['seat'], key=f'table-{seats}', width='stretch')
+        history = st.text_area('Action history, oldest first: SEAT ACTION [CHIPS_ADDED] [STREET]',
+                               EXAMPLE_HISTORY if seats == 3 else '', height=120, key=f'history-{seats}')
+        to_call = seat_table['bet'].max() - seat_table['bet'][hero]
+        legal = st.multiselect('Legal actions (suggested from to-call and stack; edit freely)', ACTION_ORDER,
+                               default=core.suggested_legal_actions(to_call, seat_table['stack'][hero]),
+                               format_func=core.ACTION_NAMES.get, key=f'legal-{to_call}-{hero}')
+    try:
+        state = core.build_state(hole_cards=hole, board=board, street=street, hero=hero, button=button,
+                                 stacks=seat_table['stack'].tolist(), bets=seat_table['bet'].tolist(),
+                                 active=[bool(x) for x in seat_table['active']], pot=pot, big_blind=big_blind,
+                                 history=history, legal_actions=legal)
+        result = core.explain(state, config, policy)
+    except ValueError as exc:
+        view.error(str(exc))
+        return
+    with view:
+        poker_table(table.table_from_state(state), key='explorer-table', height=440)
+        st.markdown(f'**To call:** {state.to_call:g} chips &nbsp; ' + legal_chips(result['legal_mask']),
+                    unsafe_allow_html=True)
+        probabilities_panel(result['probabilities'], result['legal_mask'], policy,
+                            'No legal actions selected, so the model makes no prediction.')
+    encoding_panel(result, config)
+
+
+def start_hand():
+    ss = st.session_state
+    ss.game, ss.human = core.new_hand(ss.hand_number, seed=ss.seed, stack_bb=ss.stack_bb)
+    ss.hand_id = f'{ss.session}-{ss.hand_number}'
+    ss.log = [f'Hand {ss.hand_number + 1}: you are {"BTN/SB" if ss.human == 1 else "BB"}.']
+    ss.counted = False
+    ss.hand_number += 1
+
+
+def human_move(action, amount=None):
+    ss = st.session_state
+    state = ss.game.observation()
+    ss.game.step(action, amount)
+    ss.log.append(f'{state.street} | You: {core.describe(state, action, amount)}')
+
+
+def play_tab(policy):
+    if policy is None:
+        st.info('No model loaded. Load a checkpoint in the sidebar to play heads-up against it.')
+        return
+    ss = st.session_state
+    a, b, c = st.columns([1, 1, 2], vertical_alignment='bottom')
+    stack_bb = a.number_input('Stack (BB)', 10, 1000, 100)
+    seed = b.number_input('Seed', 0, value=42)
+    if c.button('New session', width='stretch') or 'game' not in ss or ss.policy_id != id(policy):
+        ss.update(policy_id=id(policy), stack_bb=stack_bb, seed=seed, hand_number=0, total=0, completed=0,
+                  rng=random.Random(seed + 1), session=ss.get('session', 0) + 1)
+        start_hand()
+    game, human = ss.game, ss.human
+    ss.log += core.play_bot(game, human, policy, ss.rng)
+    poker_table(table.table_from_game(game, human, ss.hand_id), key='play-table', height=500)
+    controls, log = st.columns([3, 2], gap='large')
+    with controls:
+        if not game.finished:
+            state = game.observation()
+            st.markdown(f'{cards_html(game.initial_cards[human])} &nbsp; **{state.street}** · pot {state.pot} · '
+                        f'to call {min(state.to_call, state.stacks[human])}', unsafe_allow_html=True)
+            cols = st.columns(3, vertical_alignment='bottom')
+            if 'f' in state.legal_actions:
+                cols[0].button('Fold', on_click=human_move, args=('f',), width='stretch')
+            cols[1].button('Check' if state.to_call == 0 else 'Call', on_click=human_move, args=('cc',),
+                           width='stretch', type='primary')
+            if 'cbr' in state.legal_actions:
+                amount = cols[2].number_input('Raise to', state.min_raise_to, state.max_raise_to,
+                                              raise_size(state), key=f'raise-{len(game.history)}')
+                cols[2].button('Raise', on_click=human_move, args=('cbr', int(amount)), width='stretch')
+            with st.expander('What would the model do in your spot?'):
+                mask = {action: action in state.legal_actions for action in ACTION_ORDER}
+                probabilities_panel(policy.predict(state), mask, policy, 'No prediction for this spot.')
+        else:
+            result = game.result()
+            if not ss.counted:
+                ss.total += result['payoffs'][human]
+                ss.completed += 1
+                ss.counted = True
+            payoff = result['payoffs'][human] / 2
+            message = f'Hand result: {payoff:+.1f} BB' + (' (showdown)' if result['showdown'] else '')
+            (st.success if payoff > 0 else st.info if payoff == 0 else st.error)(message)
+            st.button('Next hand', on_click=start_hand, type='primary')
+        st.metric(f'Session ({ss.completed} completed hands)', f'{ss.total / 2:+.1f} BB')
+    with log:
+        st.caption('Hand log · heads-up no-limit, blinds 1/2, stacks reset each hand, positions alternate. PokerKit '
+                   "settles the hand; the bot samples its legal probabilities and uses the repo's fixed sizing.")
+        st.code('\n'.join(ss.log), language=None, wrap_lines=True)
+
+
+st.markdown(CSS, unsafe_allow_html=True)
+policy, info = sidebar_model()
+header(info)
+explorer, play = st.tabs(['Decision explorer', 'Play vs bot'])
+with explorer:
+    decision_explorer(policy)
+with play:
+    play_tab(policy)
