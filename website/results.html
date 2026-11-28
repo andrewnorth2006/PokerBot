@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/results.css">
   <script type="module" src="assets/js/main.js"></script>
 </head>
 <body>
@@ -136,6 +137,19 @@
     </ul>
     </div>
     </div>
+  </section>
+
+  <section id="pilot" class="pilot" aria-labelledby="pilot-title" data-results>
+    <h2 id="pilot-title">Pilot model results</h2>
+    <div class="banner pilot-banner" role="note">
+      <p class="banner-label">Pilot model</p>
+      <p>Pilot model: heads-up (2 seats) · trained on 120,000 ACPC 2012 2p_nolimit hands · early result, not the final 10-seat model.</p>
+      <p class="small muted pilot-source">Source: <code>data/training/robot-pilot/report.json</code>, branch <code>andrew</code>, commit <code>8789da5</code>.</p>
+    </div>
+    <p class="small muted pilot-status" data-results-status>Loading the pilot results&hellip;</p>
+    <noscript><p class="widget-note">With JavaScript on, the pilot results (accuracy, loss curve, confusion matrix and per-action metrics) appear here. The numbers are in <a href="data/pilot-results.json">data/pilot-results.json</a>.</p></noscript>
+    <div class="pilot-body" data-results-body hidden></div>
+    <p class="small muted">These metrics measure how often the model's top action matches the action actually taken in held-out ACPC logs. They do not measure how well the model plays. <mark class="todo">[TODO: baselines and play evaluation for the pilot model]</mark></p>
   </section>
 </div>
   </main>
