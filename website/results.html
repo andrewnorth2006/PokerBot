@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results (preliminary) | Poker AI Bot</title>
+  <meta name="description" content="Preliminary results from a 3-epoch CPU verification run, with caveats and planned evaluation.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container--wide">
+      <a class="wordmark" href="index.html">Poker AI Bot</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="data.html">Data</a></li>
+        <li><a href="methodology.html">Methodology</a></li>
+        <li><a href="results.html" aria-current="page">Results</a></li>
+        <li><a href="ethics.html">Ethics</a></li>
+        <li><a href="demo.html">Demo</a></li>
+        <li><a href="team.html">Team</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+<div class="container">
+  <p class="eyebrow">Results</p>
+  <h1>Preliminary results</h1>
+
+  <div class="banner" role="note">
+    <p class="banner-label">Preliminary</p>
+    <p>These numbers come from a short 3-epoch CPU verification run on November 25, 2026. Its purpose was to check that the pipeline works end to end, not to produce final results. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, in the repository.</p>
+  </div>
+
+  <section aria-labelledby="run">
+    <h2 id="run">Verification run</h2>
+    <div class="table-wrap" role="region" aria-labelledby="run-caption" tabindex="0">
+      <table>
+        <caption id="run-caption">Verification run summary (preliminary)</caption>
+        <tbody>
+          <tr><th scope="row">Eligible decisions</th><td>24,307, from 3,798 unique hands</td></tr>
+          <tr><th scope="row">Epochs run</th><td>3 (CPU)</td></tr>
+          <tr><th scope="row">Selected checkpoint</th><td>epoch 2 (lowest validation loss)</td></tr>
+          <tr><th scope="row">Test accuracy</th><td>approximately 71.1%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap" role="region" aria-labelledby="split-caption" tabindex="0">
+      <table>
+        <caption id="split-caption">Splits used in the run</caption>
+        <thead><tr><th scope="col">Split</th><th scope="col" class="num">Hands</th><th scope="col" class="num">Decisions</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Training</th><td class="num">3,075</td><td class="num">19,582</td></tr>
+          <tr><th scope="row">Validation</th><td class="num">338</td><td class="num">2,162</td></tr>
+          <tr><th scope="row">Test</th><td class="num">385</td><td class="num">2,563</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row">Total</th><td class="num">3,798</td><td class="num">24,307</td></tr></tfoot>
+      </table>
+    </div>
+    <p class="small muted">The run's artifacts were saved locally and are ignored by Git, so they are not in the repository. These numbers cannot currently be re-derived from the repository alone.</p>
+  </section>
+
+  <section aria-labelledby="caveats">
+    <h2 id="caveats">How to read these numbers</h2>
+    <ul>
+      <li><strong>No folds.</strong> The eligible examples contain zero fold labels in every split. The model had no positive fold examples to learn from, and the accuracy says nothing about fold performance. Known-card fold examples are needed to train and evaluate folding.</li>
+      <li><strong>Selected population.</strong> Qualifying decisions are biased toward players whose cards are revealed. The accuracy measures imitation on that selected population. It does not show profitable play, equilibrium behavior, or generalization to new players or sites.</li>
+      <li><strong>No baseline yet.</strong> There is no baseline comparison yet, so we cannot say how this accuracy compares with simple rules such as always choosing check/call.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="checks">
+    <h2 id="checks">Implementation checks</h2>
+    <p>The implementation is covered by 82 automated tests in the documented verification, including:</p>
+    <ul>
+      <li>learning on separable labels,</li>
+      <li>illegal-action masking and its gradients,</li>
+      <li>split isolation,</li>
+      <li>checkpoint save and load round trips,</li>
+      <li>early stopping,</li>
+      <li>seeded CPU reproducibility.</li>
+    </ul>
+    <p>A CUDA train, evaluate and inference check also completed successfully.</p>
+  </section>
+
+  <section aria-labelledby="todo">
+    <h2 id="todo">Still to come</h2>
+    <ul>
+      <li><mark class="todo">[TODO: final training run results (full epochs, final test accuracy)]</mark></li>
+      <li><mark class="todo">[TODO: per-action precision, recall and F1, and the confusion matrix, from report.json]</mark></li>
+      <li><mark class="todo">[TODO: training and validation loss curves from the epoch history]</mark></li>
+      <li><mark class="todo">[TODO: comparison against simple baselines (for example always check/call, majority class) and/or other approaches]</mark></li>
+      <li><mark class="todo">[TODO: pros and cons analysis]</mark></li>
+      <li><mark class="todo">[TODO: evaluation of the bot in the play environment]</mark></li>
+    </ul>
+    <figure class="placeholder" aria-label="Figure placeholder">
+      <p><mark class="todo">[TODO: figure from report.json]</mark></p>
+    </figure>
+  </section>
+
+  <section aria-labelledby="conclusion">
+    <h2 id="conclusion">Conclusion and future work</h2>
+    <h3>Conclusion</h3>
+    <p><mark class="todo">[TODO: write after final results]</mark></p>
+    <h3>Future work</h3>
+    <p>Directions that follow from the documented limitations:</p>
+    <ul>
+      <li>Add known-card fold examples so the model can learn and be evaluated on folding.</li>
+      <li>Add a bet-size prediction head. The model currently predicts only the action class.</li>
+      <li>Evaluate the model beyond imitation accuracy.</li>
+      <li>Cover hand histories beyond showdown hands.</li>
+    </ul>
+  </section>
+</div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container--wide">
+      <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
+      <p>Status: draft, preliminary results</p>
+    </div>
+  </footer>
+</body>
+</html>

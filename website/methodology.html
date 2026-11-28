@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Methodology | Poker AI Bot</title>
+  <meta name="description" content="Preprocessing, the 644-feature encoding, the MLP, legal-action masking, training, evaluation and inference.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container--wide">
+      <a class="wordmark" href="index.html">Poker AI Bot</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="data.html">Data</a></li>
+        <li><a href="methodology.html" aria-current="page">Methodology</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="ethics.html">Ethics</a></li>
+        <li><a href="demo.html">Demo</a></li>
+        <li><a href="team.html">Team</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><symbol id="suit-c" viewBox="0 0 100 100"><path d="M50 4a21 21 0 0 1 17.6 32.5A21 21 0 1 1 55 64q2 22 15 32H30q13-10 15-32a21 21 0 1 1-12.6-27.5A21 21 0 0 1 50 4z"/></symbol><symbol id="suit-d" viewBox="0 0 100 100"><path d="M50 2 88 50 50 98 12 50z"/></symbol><symbol id="suit-h" viewBox="0 0 100 100"><path d="M50 92C22 72 4 56 4 33 4 16 16 6 30 6c9 0 16 5 20 12 4-7 11-12 20-12 14 0 26 10 26 27 0 23-18 39-46 59z"/></symbol><symbol id="suit-s" viewBox="0 0 100 100"><path d="M50 4C60 22 96 38 96 62c0 15-11 24-24 24-8 0-14-4-18-9q2 13 14 19H32q12-6 14-19c-4 5-10 9-18 9C15 86 4 77 4 62 4 38 40 22 50 4z"/></symbol></svg>
+<div class="container">
+  <p class="eyebrow">Methodology</p>
+  <h1>From game state to action probabilities</h1>
+  <p class="lede">Each decision is encoded as a fixed-length vector, passed through a small feedforward network, and turned into probabilities over the actions the rules allow.</p>
+
+  <nav class="toc" aria-labelledby="toc-heading">
+    <h2 id="toc-heading">On this page</h2>
+    <ol>
+      <li><a href="#preprocessing">Preprocessing</a></li>
+      <li><a href="#encoding">Encoding</a> (<a href="#explorer">explorer</a>)</li>
+      <li><a href="#model">Model</a></li>
+      <li><a href="#masking">Legal-action masking</a> (<a href="#mlp-demo">interactive demo</a>)</li>
+      <li><a href="#training">Training</a></li>
+      <li><a href="#evaluation">Evaluation</a></li>
+      <li><a href="#inference">Inference</a></li>
+      <li><a href="#code">Code reference</a></li>
+    </ol>
+  </nav>
+
+  <section aria-labelledby="preprocessing">
+    <h2 id="preprocessing">1. Preprocessing</h2>
+    <p>Hand histories are parsed, validated and deduplicated, then replayed action by action. A snapshot of the game is taken immediately before each decision by a player whose two hole cards are known. Hands are split into train, validation and test sets by a seeded hash so that no hand spans two splits. The full rules are on the <a href="data.html#eligibility">Data page</a>.</p>
+  </section>
+
+  <section aria-labelledby="encoding">
+    <h2 id="encoding">2. Encoding</h2>
+    <p>Encoder version 2 turns each snapshot into three separate pieces:</p>
+    <ul>
+      <li>a fixed-length <strong>feature vector</strong> describing what the acting player can see,</li>
+      <li>a <strong>legal-action mask</strong> saying which of the three actions the rules allow,</li>
+      <li>the <strong>label</strong>: the action the player actually took.</li>
+    </ul>
+    <p>The observed action is never part of the input. The training configuration uses 10 seats (<code>max_players</code> = 10) and keeps the last 20 actions (<code>history_length</code> = 20). The vector length is</p>
+    <p><code>4 &times; 52 + 4 + 5 &times; max_players + 2 + history_length &times; (max_players + 9) = 644</code></p>
+
+    <div class="table-wrap" role="region" aria-labelledby="layout-caption" tabindex="0">
+      <table>
+        <caption id="layout-caption">Feature vector layout (10 seats, 20 history actions)</caption>
+        <thead><tr><th scope="col">Block</th><th scope="col">Encoding</th><th scope="col" class="num">Values</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Acting player's hole cards</th><td>multi-hot over 52 cards</td><td class="num">52</td></tr>
+          <tr><th scope="row">Board: flop, turn, river</th><td>3 &times; 52</td><td class="num">156</td></tr>
+          <tr><th scope="row">Betting street</th><td>one-hot: preflop, flop, turn, river</td><td class="num">4</td></tr>
+          <tr><th scope="row">Offset from the button</th><td>one-hot of (seat &minus; button) mod n</td><td class="num">10</td></tr>
+          <tr><th scope="row">Per-seat state</th><td>stacks, current-street contributions, active flags, seat-present flags: 4 &times; 10</td><td class="num">40</td></tr>
+          <tr><th scope="row">Pot and amount to call</th><td>2 scalars</td><td class="num">2</td></tr>
+          <tr><th scope="row">Last 20 actions</th><td>20 slots &times; 19 values: actor one-hot (10), action one-hot (3), street one-hot (4), chips added in big blinds (1), presence flag (1)</td><td class="num">380</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" colspan="2">Total</th><td class="num">644</td></tr></tfoot>
+      </table>
+    </div>
+
+    <h3 id="conventions">Conventions</h3>
+    <ul>
+      <li><strong>Cards.</strong> Card index = 4 &times; rank index + suit index, with ranks ordered 2 to 9, T, J, Q, K, A and suits ordered clubs, diamonds, hearts, spades. So 2c = 0, 2s = 3 and As = 51.</li>
+      <li><strong>Seats.</strong> Seats are ordered clockwise starting at the acting player. Unused seats are zero-padded. A table with more than 10 seats is rejected, not truncated.</li>
+      <li><strong>Chips.</strong> All chip amounts are divided by the hand's original big blind. No other scaling is applied.</li>
+      <li><strong>History.</strong> Actions run oldest to newest and are left-padded with zero slots. The presence flag tells a padded slot apart from a real check.</li>
+      <li><strong>Bet size.</strong> A bet/raise label also stores the raise-to total in big blinds, but the model neither uses nor predicts it: there is no size head, and the stored size target is unused.</li>
+      <li><strong>Consistency.</strong> The encoding settings are stored with the encoded examples and with the saved model, so training and inference must use matching settings.</li>
+    </ul>
+
+    <h3 id="worked-example">Worked example</h3>
+    <p>From the repository's test hand <code>FULL_HAND</code> in <code>tests/test_state_pipeline.py</code>: 3 players, big blind 100. The first decision is player 3 (the button) raising preflop to 300 holding 9d 9h.</p>
+    <div class="table-wrap" role="region" aria-labelledby="example-caption" tabindex="0">
+      <table>
+        <caption id="example-caption">Encoded first decision of the test hand</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col">Value</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Hole-card coordinates</th><td>29 (9d) and 30 (9h)</td></tr>
+          <tr><th scope="row">Street</th><td>(1, 0, 0, 0): preflop</td></tr>
+          <tr><th scope="row">Button offset</th><td>0</td></tr>
+          <tr><th scope="row">Stacks (big blinds)</th><td>10.0, 9.5, 9.0, then seven zeros</td></tr>
+          <tr><th scope="row">Street contributions</th><td>0, 0.5, 1.0, then zeros</td></tr>
+          <tr><th scope="row">Pot</th><td>1.5 big blinds</td></tr>
+          <tr><th scope="row">Amount to call</th><td>1.0 big blinds</td></tr>
+          <tr><th scope="row">History</th><td>all 20 slots zero</td></tr>
+          <tr><th scope="row">Legal mask</th><td>(true, true, true)</td></tr>
+          <tr><th scope="row">Label</th><td>class 2 (bet/raise); stored size target 3.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 id="explorer">Encoding explorer</h3>
+    <p>Build a decision state and see exactly which of the 644 coordinates it sets. The vector is computed in your browser by a JavaScript copy of the encoder that is checked value for value against the repository's Python encoder.</p>
+    <div class="explorer widget" data-explorer hidden>
+      <p class="widget-note"><strong>What you can and cannot set here.</strong> Stacks, current-street contributions and the action history are not editable in this tool and encode as zero. The active and present flags are 1 for the seats at the table and 0 for the padding seats.</p>
+      <div class="explorer-controls">
+        <fieldset class="seg-field">
+          <legend>Street</legend>
+          <label><input type="radio" name="ex-street" value="preflop" checked> Preflop</label>
+          <label><input type="radio" name="ex-street" value="flop"> Flop</label>
+          <label><input type="radio" name="ex-street" value="turn"> Turn</label>
+          <label><input type="radio" name="ex-street" value="river"> River</label>
+        </fieldset>
+        <fieldset class="seg-field">
+          <legend>Clicking a card adds it to</legend>
+          <label><input type="radio" name="ex-target" value="hole" checked> Hole cards <span class="count" data-count="hole">0/2</span></label>
+          <label><input type="radio" name="ex-target" value="flop"> Flop <span class="count" data-count="flop">0/3</span></label>
+          <label><input type="radio" name="ex-target" value="turn"> Turn <span class="count" data-count="turn">0/1</span></label>
+          <label><input type="radio" name="ex-target" value="river"> River <span class="count" data-count="river">0/1</span></label>
+        </fieldset>
+        <div class="card-grid" role="group" aria-label="Deck: 4 suit rows (clubs, diamonds, hearts, spades) by 13 ranks (2 to A). Click a selected card to remove it."></div>
+        <div class="explorer-fields">
+          <label>Seats at the table
+            <select id="ex-seats">
+              <option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+            </select>
+          </label>
+          <label>Acting player's offset from the button
+            <select id="ex-offset"><option value="0">0 (on the button)</option></select>
+          </label>
+          <label>Pot (big blinds)
+            <input id="ex-pot" type="number" min="0" step="0.5" value="0" inputmode="decimal">
+          </label>
+          <label>Amount to call (big blinds)
+            <input id="ex-call" type="number" min="0" step="0.5" value="0" inputmode="decimal">
+          </label>
+        </div>
+        <div class="explorer-actions">
+          <button type="button" class="btn btn--primary" id="ex-example">Load worked example</button>
+          <button type="button" class="btn" id="ex-clear">Clear</button>
+          <button type="button" class="btn" id="ex-copy">Copy vector as JSON</button>
+        </div>
+        <textarea id="ex-copy-box" class="copy-box" rows="3" readonly hidden aria-label="Feature vector as JSON"></textarea>
+      </div>
+      <p class="explorer-status" role="status" aria-live="polite"></p>
+      <div class="explorer-summary">
+        <p class="explorer-readout" aria-live="polite">Non-zero coordinates: <strong>0</strong> of <strong>644</strong></p>
+        <p class="explorer-problems"></p>
+      </div>
+      <div class="vector" role="group" aria-label="The 644 feature values, block by block. Lit cells are non-zero and can be focused."></div>
+      <p class="cell-info" aria-live="polite">Hover or focus a lit cell to see what it encodes. Card cells show the index rule, for example As &rarr; 4 &times; 12 + 3 = 51.</p>
+    </div>
+    <noscript><p class="widget-note">The interactive explorer needs JavaScript. The layout table above lists every block of the vector.</p></noscript>
+  </section>
+
+  <section aria-labelledby="model">
+    <h2 id="model">3. Model</h2>
+    <p>A feedforward multilayer perceptron (MLP) in PyTorch:</p>
+    <pre><code>644 inputs
+  &rarr; Linear(644, 256) &rarr; ReLU
+  &rarr; Linear(256, 128) &rarr; ReLU
+  &rarr; Linear(128, 3)
+  &rarr; 3 logits: [fold, check/call, bet/raise]</code></pre>
+    <p>The network has 198,403 trainable parameters. The betting history is flattened into the input vector. There is no recurrent state, attention, card embedding, dropout or batch normalization.</p>
+  </section>
+
+  <section aria-labelledby="masking">
+    <h2 id="masking">4. Legal-action masking</h2>
+    <p>Before the softmax, the logits of illegal actions are replaced by negative infinity. Illegal actions therefore get probability exactly 0, and the legal probabilities sum to 1. The same masking is used in training, validation, testing and inference, so the network cannot override the rules of the game.</p>
+    <div class="table-wrap" role="region" aria-labelledby="mask-caption" tabindex="0">
+      <table>
+        <caption id="mask-caption">Illustrative example from the repository documentation</caption>
+        <thead><tr><th scope="col"></th><th scope="col" class="num">Fold</th><th scope="col" class="num">Check/call</th><th scope="col" class="num">Bet/raise</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Logits</th><td class="num">2.0</td><td class="num">1.0</td><td class="num">5.0</td></tr>
+          <tr><th scope="row">Legal</th><td class="num">true</td><td class="num">true</td><td class="num">false</td></tr>
+          <tr><th scope="row">Probability</th><td class="num">0.7311</td><td class="num">0.2689</td><td class="num">0.0000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>If no action is legal, inference returns <code>None</code>.</p>
+
+    <h3 id="mlp-demo">Interactive: the network and masked softmax</h3>
+    <div class="mlp widget" data-mlp hidden>
+      <p class="illustrative-label">Illustrative logits you control. This is not output from the trained model.</p>
+      <div class="mlp-grid">
+        <figure class="mlp-net">
+          <div class="mlp-net-svg"></div>
+          <figcaption>A few representative nodes per layer; the labels give the true layer sizes. The moving dots are decoration, not real activations.</figcaption>
+        </figure>
+        <div class="softmax">
+          <div class="softmax-rows">
+            <div class="softmax-row">
+              <div class="softmax-name"><label for="sm-z0">Fold logit</label> <output data-logit-out for="sm-z0">0.0</output></div>
+              <input id="sm-z0" type="range" min="-5" max="5" step="0.1" value="0" data-logit>
+              <label class="softmax-legal"><input type="checkbox" data-legal checked> legal</label>
+              <div class="softmax-bar"><span data-bar></span></div>
+              <output class="softmax-prob" data-prob>0.3333</output>
+            </div>
+            <div class="softmax-row">
+              <div class="softmax-name"><label for="sm-z1">Check/call logit</label> <output data-logit-out for="sm-z1">0.0</output></div>
+              <input id="sm-z1" type="range" min="-5" max="5" step="0.1" value="0" data-logit>
+              <label class="softmax-legal"><input type="checkbox" data-legal checked> legal</label>
+              <div class="softmax-bar"><span data-bar></span></div>
+              <output class="softmax-prob" data-prob>0.3333</output>
+            </div>
+            <div class="softmax-row">
+              <div class="softmax-name"><label for="sm-z2">Bet/raise logit</label> <output data-logit-out for="sm-z2">0.0</output></div>
+              <input id="sm-z2" type="range" min="-5" max="5" step="0.1" value="0" data-logit>
+              <label class="softmax-legal"><input type="checkbox" data-legal checked> legal</label>
+              <div class="softmax-bar"><span data-bar></span></div>
+              <output class="softmax-prob" data-prob>0.3333</output>
+            </div>
+          </div>
+          <p class="softmax-actions"><button type="button" class="btn btn--primary" data-preset="repo">Repo example: logits [2.0, 1.0, 5.0], bet/raise illegal</button></p>
+          <p class="softmax-readout" aria-live="polite"></p>
+          <p class="small muted">Computed as in the repository: illegal logits become negative infinity, then a softmax over the rest. If no action is legal there is no decision (inference returns <code>None</code>).</p>
+        </div>
+      </div>
+    </div>
+    <noscript><p class="widget-note">The interactive network diagram and softmax demo need JavaScript. The table above shows the repository's masking example.</p></noscript>
+  </section>
+
+  <section aria-labelledby="training">
+    <h2 id="training">5. Training</h2>
+    <p>The loss is cross-entropy on the masked logits, with the recorded action as the label.</p>
+    <dl class="kv">
+      <dt>Optimizer</dt><dd>Adam, learning rate 0.001</dd>
+      <dt>Batch size</dt><dd>64</dd>
+      <dt>Epochs</dt><dd>at most 20</dd>
+      <dt>Hidden layers</dt><dd>256, 128</dd>
+      <dt>Seed</dt><dd>42</dd>
+      <dt>Early stopping</dt><dd>after 5 consecutive epochs without improvement in validation loss</dd>
+      <dt>Model selection</dt><dd>the checkpoint with the lowest <strong>validation loss</strong> (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
+      <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
+    </dl>
+    <p>To reproduce, from the repository root:</p>
+    <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
+  real_data/phh-dataset/data/human_hands \
+  --output-dir data/training/run1 \
+  --epochs 20 --batch-size 64 --learning-rate 0.001 \
+  --hidden-dims 256 128 --seed 42 --skip-invalid</code></pre>
+  </section>
+
+  <section aria-labelledby="evaluation">
+    <h2 id="evaluation">6. Evaluation</h2>
+    <p>Each run records loss, accuracy, per-action precision, recall and F1, and confusion matrices in <code>report.json</code>. Current numbers are on the <a href="results.html">Results page</a>.</p>
+  </section>
+
+  <section aria-labelledby="inference">
+    <h2 id="inference">7. Inference</h2>
+    <p><code>load_policy(...).predict(state)</code> returns probabilities for fold (<code>f</code>), check/call (<code>cc</code>) and bet/raise (<code>cbr</code>). It does not sample or execute an action. A separate execution layer would have to choose an action and a legal bet amount.</p>
+  </section>
+
+  <section aria-labelledby="code">
+    <h2 id="code">Code reference</h2>
+    <div class="table-wrap" role="region" aria-labelledby="code-caption" tabindex="0">
+      <table>
+        <caption id="code-caption">Where each stage lives in the repository</caption>
+        <thead><tr><th scope="col">Path</th><th scope="col">Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>src/pokerbot/data/</code></td><td>PHH parser, card recovery, deduplication, pipeline</td></tr>
+          <tr><td><code>src/pokerbot/game/</code></td><td>Game state and replay</td></tr>
+          <tr><td><code>src/pokerbot/encoding/</code></td><td><code>EncodingConfig</code> and the encoder</td></tr>
+          <tr><td><code>src/pokerbot/learning/</code></td><td>Dataset assembly and the MLP trainer</td></tr>
+          <tr><td><code>src/pokerbot/play/</code></td><td>PokerKit environment and terminal play</td></tr>
+          <tr><td><code>tests/</code></td><td>Automated tests</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container--wide">
+      <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
+      <p>Status: draft, preliminary results</p>
+    </div>
+  </footer>
+</body>
+</html>
