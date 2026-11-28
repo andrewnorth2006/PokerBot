@@ -36,14 +36,14 @@
 
   <div class="callout">
     <p class="callout-title">Key limitation: early folds are underrepresented</p>
-    <p>A decision only qualifies as a training example if the acting player's hole cards are known, which in practice means hands where cards were revealed. Players who fold early rarely show their cards, so their decisions are mostly missing. In the documented verification run, the eligible human examples contain <strong>zero fold labels in every split</strong>. The repository README flags this in capital letters.</p>
+    <p>Only decisions where the acting player's hole cards are known qualify as training examples, which means showdown or revealed-card hands. As a result, the data underrepresents early folders. In the documented verification run, the eligible human examples contain <strong>zero fold labels in every split</strong>. The repository README flags this in capital letters.</p>
   </div>
 
   <section aria-labelledby="source">
     <h2 id="source">Source</h2>
     <p>We use the <a href="https://github.com/uoftcprg/phh-dataset" rel="noopener">Poker Hand History (PHH) dataset</a> ("A dataset of poker hand histories") from the University of Toronto Computer Poker Student Research Group.</p>
     <dl class="kv">
-      <dt>In the repo</dt><dd>Git submodule at <code>real_data/phh-dataset</code>, pinned to commit <code>e47fbd5816372360bade4de5d712346fe1bb70f6</code></dd>
+      <dt>In the repo</dt><dd>The dataset checkout <code>real_data/phh-dataset</code> (pinned in the repo to commit <code>e47fbd5816372360bade4de5d712346fe1bb70f6</code>)</dd>
       <dt>Training path</dt><dd><code>real_data/phh-dataset/data/human_hands</code> (human hands)</dd>
       <dt>Test fixtures</dt><dd>The bundled Pluribus hand files are used to test the pipeline. Their moves are not training labels.</dd>
       <dt>Not reported</dt><dd>The code also has data paths for robot heads-up no-limit hands (for example ACPC <code>2p_nolimit</code>) for a separate heads-up model. That model is not part of the results on this site.</dd>
