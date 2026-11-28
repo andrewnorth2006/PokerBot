@@ -1,4 +1,19 @@
-three.js r170 (npm three@0.170.0): three.module.min.js and examples/jsm/controls/OrbitControls.js, unmodified.
+three.js r170 (npm three@0.170.0), all files unmodified copies from the npm tarball:
+  three.module.min.js                      <- build/three.module.min.js
+  OrbitControls.js                         <- examples/jsm/controls/OrbitControls.js
+  addons/postprocessing/EffectComposer.js  <- examples/jsm/postprocessing/EffectComposer.js
+  addons/postprocessing/Pass.js            <- examples/jsm/postprocessing/Pass.js
+  addons/postprocessing/MaskPass.js        <- examples/jsm/postprocessing/MaskPass.js
+  addons/postprocessing/RenderPass.js      <- examples/jsm/postprocessing/RenderPass.js
+  addons/postprocessing/ShaderPass.js      <- examples/jsm/postprocessing/ShaderPass.js
+  addons/postprocessing/UnrealBloomPass.js <- examples/jsm/postprocessing/UnrealBloomPass.js
+  addons/postprocessing/OutputPass.js      <- examples/jsm/postprocessing/OutputPass.js
+  addons/shaders/CopyShader.js             <- examples/jsm/shaders/CopyShader.js
+  addons/shaders/LuminosityHighPassShader.js <- examples/jsm/shaders/LuminosityHighPassShader.js
+  addons/shaders/OutputShader.js           <- examples/jsm/shaders/OutputShader.js
+  addons/shaders/VignetteShader.js         <- examples/jsm/shaders/VignetteShader.js
+  addons/environments/RoomEnvironment.js   <- examples/jsm/environments/RoomEnvironment.js
+  addons/misc/Timer.js                     <- examples/jsm/misc/Timer.js
 https://github.com/mrdoob/three.js
 
 The MIT License
