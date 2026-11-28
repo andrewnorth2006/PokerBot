@@ -28,7 +28,7 @@ Plain HTML, one stylesheet and a few small ES modules. No build step, no framewo
 | `assets/js/suits.js` | Suit glyph paths shared by the hero and the card picker |
 | `assets/js/pipeline.js` | Interactive pipeline tabs (index) |
 | `assets/js/encoder.js` | Pure JS mirror of the repo's encoder v2 (no DOM) |
-| `assets/js/encoder-explorer.js` | Encoding explorer UI (methodology), including the 644-column vector strip |
+| `assets/js/encoder-explorer.js` | Encoding explorer UI (methodology), including the 644-column vector strip (it demos the 10-seat human default only) |
 | `assets/js/mlp.js` | Network diagram and masked-softmax demo (methodology) |
 | `assets/js/chart.js` | Split-size chart (data); reads its numbers from the page's table |
 | `vendor/three/` | three.js 0.185.1 (MIT) and 11 unmodified addons from the same package, see `vendor/README.md` |
