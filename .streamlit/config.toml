@@ -1,0 +1,13 @@
+# Theme for the demo app (app/streamlit_app.py); read when streamlit runs from the repo root.
+[theme]
+base = "dark"
+primaryColor = "#E3B448"
+backgroundColor = "#0A1612"
+secondaryBackgroundColor = "#13261F"
+textColor = "#E8EFEA"
+borderColor = "#24402F"
+baseRadius = "0.75rem"
+font = "sans-serif"
+
+[browser]
+gatherUsageStats = false

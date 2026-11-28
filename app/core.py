@@ -106,6 +106,20 @@ def feature_layout(config: EncodingConfig = DEFAULT_CONFIG) -> tuple[list[dict],
     return segments, labels
 
 
+def feature_grid(config: EncodingConfig = DEFAULT_CONFIG) -> list[dict]:
+    """Heatmap rows: one per card block, one per history slot, one per other segment."""
+    segments, _ = feature_layout(config)
+    slot = config.max_players + len(ACTION_ORDER) + len(STREET_ORDER) + 2
+    rows = []
+    for segment in segments:
+        history = segment['segment'].startswith('history')
+        step = slot if history else segment['stop'] - segment['start']
+        for j, start in enumerate(range(segment['start'], segment['stop'], step)):
+            name = f'history h{j + 1:02d}' if history else segment['segment']
+            rows.append({'row': name, 'segment': segment['segment'], 'indices': list(range(start, start + step))})
+    return rows
+
+
 def explain(state: PokerState, config: EncodingConfig = DEFAULT_CONFIG, policy=None) -> dict:
     """Everything the decision explorer shows; probabilities is None without a model."""
     numeric = encode(state, config)

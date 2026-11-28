@@ -1,4 +1,4 @@
-"""Demo web app helpers (app/core.py), independent of Streamlit."""
+"""Demo web app helpers (app/core.py, app/table.py), independent of Streamlit."""
 
 from pathlib import Path
 import random
@@ -16,9 +16,11 @@ except ModuleNotFoundError:
     raise unittest.SkipTest('Install requirements-play.txt to run app tests')
 
 import core
+import table
 from pokerbot.encoding.config import EncodingConfig
 from pokerbot.encoding.encoder import encode_cards
 from pokerbot.learning.trainer import MLP, save_checkpoint
+from pokerbot.play.environment import HeadsUpGame
 
 SPOT = dict(hole_cards='As Kh', board='2c7dTh', street='flop', hero=2, button=2,
             stacks=[199, 188, 194], bets=[0, 6, 0], active=[False, True, True], pot=19, big_blind=2,
@@ -80,6 +82,57 @@ class AppCoreTests(unittest.TestCase):
                 if not game.finished:
                     game.step('cc')
             self.assertEqual(sum(game.result()['payoffs']), 0)
+
+    def test_feature_grid_covers_every_feature_once(self):
+        for config in (core.DEFAULT_CONFIG, EncodingConfig(max_players=2, history_length=0)):
+            rows = core.feature_grid(config)
+            self.assertEqual(sorted(i for row in rows for i in row['indices']), list(range(config.feature_count)))
+        rows = core.feature_grid()
+        self.assertEqual(len(rows), 4 + 1 + 5 + 2 + 20)
+        self.assertEqual(rows[-1]['row'], 'history h20')
+        self.assertEqual(len(rows[0]['indices']), 52)
+
+
+class TableStateTests(unittest.TestCase):
+    def test_explorer_table_hides_opponent_cards_and_orders_seats_from_hero(self):
+        state = table.table_from_state(core.build_state(**SPOT))
+        self.assertEqual(len(state['seats']), 3)
+        self.assertEqual((state['pot'], state['board'], state['street']), (19, ['2c', '7d', 'Th'], 'flop'))
+        hero, seat0, seat1 = state['seats']  # clockwise from hero seat 2
+        self.assertEqual(hero['cards'], ['As', 'Kh'])
+        self.assertEqual(seat0['cards'], [], 'seat 0 folded')
+        self.assertEqual(seat1['cards'], [None, None], 'seat 1 is live, cards face down')
+        self.assertEqual((state['button'], state['actor']), (0, 0))
+        self.assertEqual(seat1['last'], 'Bet/raise +6')
+
+    def test_play_table_reveals_the_bot_only_at_showdown(self):
+        game, human = core.new_hand(0)
+        hidden = game.initial_cards[1 - human]
+        steps = 0
+        while not game.finished:
+            state = table.table_from_game(game, human, 'h')
+            self.assertEqual(state['seats'][0]['cards'], game.initial_cards[human])
+            self.assertEqual(state['seats'][1]['cards'], [None, None])
+            self.assertNotIn(hidden[0], str(state))
+            self.assertEqual(state['actor'], [human, 1 - human].index(game.observation().player))
+            self.assertEqual(len(state['events']), steps)
+            game.step('cc')
+            steps += 1
+        final = table.table_from_game(game, human, 'h')
+        self.assertEqual(final['seats'][1]['cards'], hidden)
+        self.assertEqual(len(final['board']), 5)
+        self.assertIsNone(final['actor'])
+        self.assertTrue(final['result']['showdown'])
+        self.assertEqual(sum(final['result']['payoffs']), 0)
+
+    def test_play_table_keeps_folded_cards_hidden(self):
+        game = HeadsUpGame(seed=1)
+        game.step('f')  # the button folds preflop
+        state = table.table_from_game(game, 0, 'h')
+        self.assertEqual(state['seats'][1]['cards'], [])
+        self.assertEqual(state['events'][0]['text'], 'Fold')
+        self.assertEqual(state['result']['winners'], [0])
+        self.assertEqual(state['seats'][1]['position'], 'BTN/SB')
 
 
 if __name__ == '__main__':
