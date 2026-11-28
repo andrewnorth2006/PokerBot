@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ethics | Poker AI Bot</title>
   <meta name="description" content="Ethics and responsible use: real-money misuse, data and privacy, bias in the data, and mitigations.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script type="module" src="assets/js/main.js"></script>
@@ -34,18 +33,28 @@
 
   <main id="main" tabindex="-1">
 <div class="container">
+  <header class="page-head">
+    <div class="page-head-grid">
+      <div class="page-head-text">
   <p class="eyebrow">Ethics</p>
   <h1>Ethics and responsible use</h1>
   <p class="lede">A model that predicts poker actions touches on gambling, fairness to other players, and the privacy of the people whose hands it learns from. These are the team's considerations.</p>
-  <p class="small">Each point is tagged: <span class="tag">Documented</span> means it is stated in or directly checkable from the repository; <span class="tag tag--proposal">Team proposal</span> means it is a position or recommendation of the team that the code does not enforce.</p>
+      </div>
+      <div class="page-head-aside">
+  <p class="small callout">Each point is tagged: <span class="tag">Documented</span> means it is stated in or directly checkable from the repository; <span class="tag tag--proposal">Team proposal</span> means it is a position or recommendation of the team that the code does not enforce.</p>
+      </div>
+    </div>
+  </header>
 
-  <section aria-labelledby="misuse">
+  <div class="grid-2">
+
+  <section class="panel" aria-labelledby="misuse">
     <h2 id="misuse">1. Gambling and real-money misuse</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
     <p>A model that predicts poker actions could be wired into an automated player on a real-money site. Online poker sites commonly prohibit bots in their terms of service <mark class="todo">[TODO: confirm and cite specific site policies if we state them in the paper]</mark>. A bot can give its operator an unfair advantage over human opponents and can facilitate fraud or collusion.</p>
   </section>
 
-  <section aria-labelledby="scope">
+  <section class="panel" aria-labelledby="scope">
     <h2 id="scope">2. Why this project's risk is limited, but not zero</h2>
     <p class="tag-line"><span class="tag">Documented</span></p>
     <ul>
@@ -57,7 +66,7 @@
     <p>None of this makes the project harmless. The code could be extended, and it should not be presented as a winning strategy.</p>
   </section>
 
-  <section aria-labelledby="mitigations">
+  <section class="panel" aria-labelledby="mitigations">
     <h2 id="mitigations">3. Mitigations</h2>
     <ul>
       <li><span class="tag">Documented</span> The code only plays in a local PokerKit-based environment and terminal game (<code>src/pokerbot/play/</code>, <code>src/play.py</code>). There is no integration with real-money sites.</li>
@@ -72,30 +81,31 @@
     </div>
   </section>
 
-  <section aria-labelledby="privacy">
+  <section class="panel" aria-labelledby="privacy">
     <h2 id="privacy">4. Data and privacy</h2>
     <p><span class="tag">Documented</span> The hands come from a public research dataset (see <a href="data.html#source">Data</a>). <mark class="todo">[TODO: confirm license and anonymization of player identities in the phh-dataset collections]</mark></p>
     <p><span class="tag">Documented</span> The training pipeline does not filter labels by player name.</p>
     <p><span class="tag tag--proposal">Team proposal</span> The team should not try to identify or profile individual players from the data.</p>
   </section>
 
-  <section aria-labelledby="bias">
+  <section class="panel" aria-labelledby="bias">
     <h2 id="bias">5. Bias in the data</h2>
     <p class="tag-line"><span class="tag">Documented</span></p>
     <p>Only decisions with known hole cards qualify, which skews the data toward players whose hands are revealed (see the <a href="data.html">Data page</a>). We make no claims about how players in general behave.</p>
   </section>
 
-  <section aria-labelledby="gambling">
+  <section class="panel" aria-labelledby="gambling">
     <h2 id="gambling">6. Responsible gambling</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
     <p>Poker involves real financial risk and the risk of addiction. Nothing on this site or in the project is gambling advice.</p>
   </section>
 
-  <section aria-labelledby="transparency">
+  <section class="panel span-all" aria-labelledby="transparency">
     <h2 id="transparency">7. Transparency</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
     <p>Preliminary results are labeled as preliminary. Missing information is marked with a visible <mark class="todo">[TODO]</mark> rather than guessed.</p>
   </section>
+  </div>
 </div>
   </main>
 

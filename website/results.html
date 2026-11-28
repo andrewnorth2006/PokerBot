@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Results (preliminary) | Poker AI Bot</title>
   <meta name="description" content="Preliminary results from a 3-epoch CPU verification run, with caveats and planned evaluation.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script type="module" src="assets/js/main.js"></script>
@@ -34,16 +33,24 @@
 
   <main id="main" tabindex="-1">
 <div class="container">
+  <header class="page-head">
+    <div class="page-head-grid">
+      <div class="page-head-text">
   <p class="eyebrow">Results</p>
   <h1>Preliminary results</h1>
-
+      </div>
+      <div class="page-head-aside">
   <div class="banner" role="note">
     <p class="banner-label">Preliminary</p>
     <p>These numbers come from a short 3-epoch CPU verification run on November 25, 2026. Its purpose was to check that the pipeline works end to end, not to produce final results. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, in the repository.</p>
   </div>
+      </div>
+    </div>
+  </header>
 
   <section aria-labelledby="run">
     <h2 id="run">Verification run</h2>
+    <div class="grid-2">
     <div class="table-wrap" role="region" aria-labelledby="run-caption" tabindex="0">
       <table>
         <caption id="run-caption">Verification run summary (preliminary)</caption>
@@ -67,19 +74,21 @@
         <tfoot><tr><th scope="row">Total</th><td class="num">3,798</td><td class="num">24,307</td></tr></tfoot>
       </table>
     </div>
+    </div>
     <p class="small muted">The run's artifacts were saved locally and are ignored by Git, so they are not in the repository. These numbers cannot currently be re-derived from the repository alone.</p>
   </section>
 
   <section aria-labelledby="caveats">
     <h2 id="caveats">How to read these numbers</h2>
-    <ul>
+    <ul class="card-list">
       <li><strong>No folds.</strong> The eligible examples contain zero fold labels in every split. The model had no positive fold examples to learn from, and the accuracy says nothing about fold performance. Known-card fold examples are needed to train and evaluate folding.</li>
       <li><strong>Selected population.</strong> Qualifying decisions are biased toward players whose cards are revealed. The accuracy measures imitation on that selected population. It does not show profitable play, equilibrium behavior, or generalization to new players or sites.</li>
       <li><strong>No baseline yet.</strong> There is no baseline comparison yet, so we cannot say how this accuracy compares with simple rules such as always choosing check/call.</li>
     </ul>
   </section>
 
-  <section aria-labelledby="checks">
+  <div class="row grid-2">
+  <section class="panel" aria-labelledby="checks">
     <h2 id="checks">Implementation checks</h2>
     <p>The implementation is covered by 82 automated tests in the documented verification, including:</p>
     <ul>
@@ -93,7 +102,7 @@
     <p>A CUDA train, evaluate and inference check also completed successfully.</p>
   </section>
 
-  <section aria-labelledby="todo">
+  <section class="panel" aria-labelledby="todo">
     <h2 id="todo">Still to come</h2>
     <ul>
       <li><mark class="todo">[TODO: final training run results (full epochs, final test accuracy)]</mark></li>
@@ -107,11 +116,16 @@
       <p><mark class="todo">[TODO: figure from report.json]</mark></p>
     </figure>
   </section>
+  </div>
 
   <section aria-labelledby="conclusion">
     <h2 id="conclusion">Conclusion and future work</h2>
+    <div class="grid-2">
+    <div class="panel">
     <h3>Conclusion</h3>
     <p><mark class="todo">[TODO: write after final results]</mark></p>
+    </div>
+    <div class="panel">
     <h3>Future work</h3>
     <p>Directions that follow from the documented limitations:</p>
     <ul>
@@ -120,6 +134,8 @@
       <li>Evaluate the model beyond imitation accuracy.</li>
       <li>Cover hand histories beyond showdown hands.</li>
     </ul>
+    </div>
+    </div>
   </section>
 </div>
   </main>

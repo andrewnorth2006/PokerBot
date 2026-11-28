@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Demo | Poker AI Bot</title>
   <meta name="description" content="A planned web demo of the model&#x27;s action probabilities, and the terminal play mode in the repository.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script type="module" src="assets/js/main.js"></script>
@@ -34,11 +33,14 @@
 
   <main id="main" tabindex="-1">
 <div class="container">
+  <header class="page-head">
   <p class="eyebrow">Demo</p>
   <h1>Demo</h1>
   <p class="lede">A web demo is planned but does not exist yet. This page describes what it will do.</p>
+  </header>
 
-  <section aria-labelledby="planned">
+  <div class="grid-2 grid-2--wide-left">
+  <section class="panel" aria-labelledby="planned">
     <h2 id="planned">Planned web demo</h2>
     <p>A Streamlit app is being developed on a separate branch, <code>web-app</code>. The plan is that a user enters or builds a game state and sees the model's probabilities for fold, check/call and bet/raise. Actions that are illegal in that state are shown at probability 0.</p>
     <p class="button-disabled" aria-disabled="true">Live demo link not available yet <mark class="todo">[TODO: add live demo URL]</mark></p>
@@ -48,10 +50,11 @@
     <p>Once available, the demo is for education only. See <a href="ethics.html">Ethics</a> for how we expect it to be used.</p>
   </section>
 
-  <section aria-labelledby="terminal">
+  <section class="panel" aria-labelledby="terminal">
     <h2 id="terminal">Available now: terminal play</h2>
     <p>The repository already has a terminal play mode, <code>src/play.py</code>, that loads a saved checkpoint and plays against it in a local game. Setup and usage are described in <code>docs/TRAINING_AND_PLAY.md</code> in the repository.</p>
   </section>
+  </div>
 </div>
   </main>
 
