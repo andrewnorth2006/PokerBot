@@ -223,6 +223,7 @@ class TrainingTests(unittest.TestCase):
             reports = [run_training(source, Path(directory) / str(i), config=CONFIG, epochs=2,
                                     hidden_dims=(8,), device='cpu', num_threads=1) for i in range(2)]
             first, second = reports
+            self.assertEqual(list((Path(directory) / '0').glob('epoch-*.pt')), [])
             self.assertEqual(first['history'], second['history'])
             self.assertEqual(first['test'], second['test'])
             self.assertEqual(first['best_epoch'], min(first['history'], key=lambda e: e['validation']['loss'])['epoch'])
@@ -241,7 +242,8 @@ class TrainingTests(unittest.TestCase):
             test_result = {'loss': .6, 'accuracy': .4}
             with patch('pokerbot.learning.trainer.evaluate', side_effect=validation + [test_result]) as evaluation:
                 report = run_training(source, Path(directory) / 'run', config=CONFIG, epochs=10,
-                                      hidden_dims=(8,), patience=2, device='cpu', num_threads=1)
+                                      hidden_dims=(8,), patience=2, device='cpu', num_threads=1,
+                                      save_every=1)
             self.assertEqual(evaluation.call_count, 4)
             self.assertEqual(report['best_epoch'], 1)
             self.assertEqual(report['epochs_trained'], 3)
@@ -250,6 +252,47 @@ class TrainingTests(unittest.TestCase):
             checkpoint = torch.load(report['checkpoint'], weights_only=True)
             self.assertEqual(checkpoint['epoch'], 1)
             self.assertEqual(checkpoint['validation'], validation[0])
+            for epoch in (1, 2, 3):
+                snapshot = Path(directory) / 'run' / f'epoch-{epoch:04d}.pt'
+                saved = torch.load(snapshot, weights_only=True)
+                self.assertEqual(saved['epoch'], epoch)
+                self.assertEqual(saved['validation'], validation[epoch - 1])
+                self.assertEqual(load_policy(snapshot).config, CONFIG)
+            self.assertFalse((Path(directory) / 'run/epoch-0004.pt').exists())
+
+    def test_epoch_snapshot_is_playable_while_next_epoch_trains(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'hands.phhs'
+            write_corpus(source)
+            observations = []
+            def inspect_then_train(*args, **kwargs):
+                snapshot = root / 'run/epoch-0002.pt'
+                if snapshot.exists():
+                    policy = load_policy(snapshot)
+                    probabilities = policy.predict(generate_states(hand(FULL_HAND))[0])
+                    self.assertAlmostEqual(sum(probabilities.values()), 1, places=6)
+                    self.assertFalse((root / 'run/report.json').exists())
+                    observations.append(snapshot.read_bytes())
+                return train_epoch(*args, **kwargs)
+            with patch('pokerbot.learning.trainer.train_epoch', side_effect=inspect_then_train):
+                run_training(source, root / 'run', config=CONFIG, epochs=3,
+                             hidden_dims=(8,), device='cpu', num_threads=1, save_every=2)
+            self.assertEqual(len(observations), 1)
+            self.assertEqual(observations[0], (root / 'run/epoch-0002.pt').read_bytes())
+            self.assertEqual([p.name for p in (root / 'run').glob('epoch-*.pt')], ['epoch-0002.pt'])
+            self.assertEqual(list((root / 'run').glob('*.tmp')), [])
+
+    def test_invalid_snapshot_interval_and_existing_snapshots_are_rejected(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for interval in (-1, 1.5, True):
+                with self.subTest(interval=interval), self.assertRaisesRegex(ValueError, 'save_every'):
+                    run_training(root / 'unused', root / 'run', save_every=interval)
+            (root / 'epoch-0001.pt').write_bytes(b'keep this checkpoint')
+            with self.assertRaisesRegex(ValueError, 'Refusing to overwrite epoch snapshots'):
+                run_training(root / 'unused', root, save_every=1)
+            self.assertEqual((root / 'epoch-0001.pt').read_bytes(), b'keep this checkpoint')
 
 
 if __name__ == '__main__':

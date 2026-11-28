@@ -124,6 +124,38 @@ The run writes:
   model, optimizer, random states, history, and the selected best checkpoint.
 - `report.json`: published when the run completes, including final test metrics.
 
+To keep playable snapshots during training, add `--save-every 1` to either
+training command. After each epoch finishes training and validation, it writes
+`epoch-0001.pt`, `epoch-0002.pt`, and so on in the training output directory.
+Use `--save-every 5` for epochs 5, 10, 15, etc.; the default `0` disables these
+extra files. A run stopping between scheduled snapshots does not create an
+extra final snapshot. `best.pt` still updates whenever validation loss improves,
+regardless of this option.
+
+For example, once the full cache has finished building:
+
+```bash
+.venv/bin/python src/train_robot.py data/cache/robot/11-27-26_full --cache \
+  --output-dir data/training/robot-full \
+  --device cuda --batch-size 512 --num-workers 2 --epochs 20 --save-every 1
+```
+
+After the first epoch checkpoint appears, open another terminal and run:
+
+```bash
+.venv/bin/python src/play.py data/training/robot-full/epoch-0001.pt \
+  --device cpu --hands 20 --stack-bb 200
+```
+
+Checkpoint files are published with an atomic rename, so play does not read a
+partially written model. Each play session loads its model once; start a new
+session to try a later epoch. CPU play leaves GPU training resources available.
+Numbered snapshots contain weights and inference settings, not optimizer state;
+use `last.pt` via `--resume` for interrupted cached training. Keep the original
+`--save-every` setting when resuming. Snapshots accumulate until manually removed.
+This option only changes training outputs; it does not modify cache building,
+the cache format, or any existing cache files.
+
 After interruption, repeat the same training command with `--resume`. The partial
 epoch is repeated; this is epoch-boundary recovery, not minibatch-boundary recovery.
 The cache manifest hash and all training options must match. If interruption
@@ -154,6 +186,7 @@ These are the actual CLI defaults, which differ from some pilot commands above:
 | `--learning-rate` | `0.001` | Adam optimizer step size. For example, `0.0003` makes smaller updates. |
 | `--batch-size` | `64` | Maximum examples per optimizer update. Larger batches use more memory; shard boundaries can produce smaller batches. |
 | `--epochs` | `20` | Maximum passes through the training split. The same model keeps learning across shards and epochs. |
+| `--save-every` | `0` | Keep a playable `epoch-NNNN.pt` every N completed epochs; `1` saves every epoch, `0` disables snapshots. |
 | `--patience` | `5` | Stop after this many epochs without a new lowest validation loss. |
 | `--seed` | `42` | Model initialization and training shuffle randomness. With `--cache`, this does not change the saved dataset splits. |
 | `--device` | `auto` | Use `cuda`, `cpu`, or automatic CUDA selection when available. |

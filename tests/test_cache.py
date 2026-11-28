@@ -118,7 +118,8 @@ class CacheTests(unittest.TestCase):
             write_robots(source)
             prepared(source, root / 'cache')
             options = dict(config=CONFIG, dataset_profile='robot-headsup', cache=True,
-                           epochs=3, hidden_dims=(8,), batch_size=16, device='cpu', num_threads=1)
+                           epochs=3, hidden_dims=(8,), batch_size=16, device='cpu', num_threads=1,
+                           save_every=1)
             reference = run_training(root / 'cache', root / 'reference', **options)
             calls = 0
             def interrupt_after_one(*args, **kwargs):
@@ -135,6 +136,12 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(reference['history'], resumed['history'])
             self.assertEqual(reference['test'], resumed['test'])
             self.assertEqual(load_policy(resumed['checkpoint']).config, CONFIG)
+            for epoch in (1, 2, 3):
+                name = f'epoch-{epoch:04d}.pt'
+                original = load_policy(root / 'reference' / name)
+                recovered = load_policy(root / 'resumed' / name)
+                for key, tensor in original.model.state_dict().items():
+                    self.assertTrue(tensor.equal(recovered.model.state_dict()[key]))
             with self.assertRaisesRegex(ValueError, 'interrupted cached run'):
                 run_training(root / 'cache', root / 'resumed', resume=True, **options)
 
@@ -146,8 +153,10 @@ class CacheTests(unittest.TestCase):
             config = EncodingConfig(max_players=2, history_length=2)
             manifest = build_cache(source, root / 'cache', config=config, dataset_profile='robot-headsup', num_threads=1)
             robot_main([str(root / 'cache'), '--cache', '--output-dir', str(root / 'run'),
-                        '--epochs', '1', '--hidden-dims', '8', '--device', 'cpu', '--num-threads', '1'])
+                        '--epochs', '1', '--hidden-dims', '8', '--device', 'cpu', '--num-threads', '1',
+                        '--save-every', '1'])
             self.assertEqual(load_policy(root / 'run/best.pt').config, config)
+            self.assertEqual(load_policy(root / 'run/epoch-0001.pt').config, config)
             (root / 'cache' / manifest['shards'][0]['file']).unlink()
             with self.assertRaisesRegex(ValueError, 'missing cache shard'):
                 read_cache(root / 'cache')
