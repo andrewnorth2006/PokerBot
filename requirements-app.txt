@@ -1,0 +1,2 @@
+-r requirements-play.txt
+streamlit>=1.50
