@@ -159,10 +159,10 @@ export function mountHero(root) {
 
   [
     ['paper', 1.55, 1.95, 1.2, 0.9],
-    ['amber', 2.4, 2.35, 0.2, 1.6],
+    ['amber', 2.4, 2.05, 0.2, 1.6],
     ['ink', -1.9, 2.15, 0.6, 2.4],
     ['mint', -2.9, 1.6, -0.4, 3.3],
-    ['amber', 0.9, 2.7, -0.9, 4.1],
+    ['amber', 0.9, 2.2, -0.9, 4.1],
   ].forEach(([color, x, y, z, phase]) => {
     const m = chip(color);
     m.position.set(x, y, z);
