@@ -186,11 +186,13 @@ def run_training(
     seed: int = 42, validation_fraction: float = 0.1, test_fraction: float = 0.1,
     patience: int = 5, skip_invalid: bool = False, device: str = 'auto', num_threads: int = 4,
     dataset_profile: str = 'standard',
-    cache: bool = False, resume: bool = False, num_workers: int = 0,
+    cache: bool = False, resume: bool = False, num_workers: int = 0, save_every: int = 0,
 ) -> dict:
     """Select by validation loss, then evaluate the best model on test once."""
     if epochs <= 0 or batch_size <= 0 or patience <= 0 or num_threads <= 0:
         raise ValueError('Epochs, batch size, patience, and thread count must be positive')
+    if type(save_every) is not int or save_every < 0:
+        raise ValueError('save_every must be a nonnegative integer (0 disables epoch snapshots)')
     if num_workers < 0 or (resume and not cache):
         raise ValueError('Workers must be nonnegative; resume requires a prepared cache')
     if not cache and num_workers:
@@ -212,6 +214,8 @@ def run_training(
     for path in (checkpoint_path, report_path, resume_path):
         if (path.exists() and not resume) or path.resolve() == Path(source).resolve():
             raise ValueError(f'Refusing to overwrite {path}; choose a new output directory')
+    if not resume and any(output_dir.glob('epoch-*.pt')):
+        raise ValueError('Refusing to overwrite epoch snapshots; choose a new output directory')
     selected_device = torch.device('cuda' if torch.cuda.is_available() else 'cpu') if device == 'auto' else torch.device(device)
     if selected_device.type == 'cuda' and not torch.cuda.is_available():
         raise ValueError('CUDA is unavailable; use --device cpu')
@@ -253,6 +257,7 @@ def run_training(
     training_options = {'dataset_profile': dataset_profile,
                         'cache_manifest_sha256': manifest_digest, 'num_workers': num_workers,
                         'epochs': epochs, 'batch_size': batch_size, 'learning_rate': learning_rate,
+                        'save_every': save_every,
                         'hidden_dims': list(hidden_dims), 'seed': seed, 'patience': patience,
                         'device': str(selected_device), 'num_threads': num_threads,
                         'split': dataset_report['split'], 'torch_version': str(torch.__version__)}
@@ -261,7 +266,9 @@ def run_training(
     start_epoch = 1
     if resume:
         saved = torch.load(resume_path, map_location='cpu', weights_only=True)
-        if (saved.get('resume_version') != 1 or saved['training_options'] != training_options
+        saved_options = dict(saved['training_options'])
+        saved_options.setdefault('save_every', 0)  # Older runs did not save epoch snapshots.
+        if (saved.get('resume_version') != 1 or saved_options != training_options
                 or saved['encoding_config'] != config.to_dict()):
             raise ValueError('Resume requires the original cache, encoding, and training options')
         model.load_state_dict(saved['model_state_dict'])
@@ -292,6 +299,11 @@ def run_training(
             best_loss, best_epoch, best_validation = validation['loss'], epoch, validation
             save_checkpoint(checkpoint_path, model, config, epoch=epoch,
                             validation=validation, training_options=training_options)
+        if save_every and epoch % save_every == 0:
+            snapshot_path = output_dir / f'epoch-{epoch:04d}.pt'
+            save_checkpoint(snapshot_path, model, config, epoch=epoch,
+                            validation=validation, training_options=training_options)
+            print(f'Epoch checkpoint: {snapshot_path}', flush=True)
         if cache:
             saved = {'resume_version': 1, 'epoch': epoch, 'training_options': training_options,
                      'encoding_config': config.to_dict(), 'model_state_dict': model.state_dict(),
@@ -335,6 +347,8 @@ def main(argv: list[str] | None = None, *, dataset_profile: str = 'standard') ->
     parser.add_argument('--resume', action='store_true', help='Resume an interrupted cached run at the last completed epoch')
     parser.add_argument('--num-workers', type=int, default=0, help='Cache loading workers; each holds at most one shard')
     parser.add_argument('--epochs', type=int, default=20)
+    parser.add_argument('--save-every', type=int, default=0, metavar='N',
+                        help='Keep a playable checkpoint every N completed epochs (0 disables)')
     parser.add_argument('--batch-size', type=int, default=64)
     parser.add_argument('--learning-rate', type=float, default=1e-3)
     parser.add_argument('--hidden-dims', type=int, nargs='+', default=[256, 128])
@@ -364,7 +378,8 @@ def main(argv: list[str] | None = None, *, dataset_profile: str = 'standard') ->
                      validation_fraction=args.validation_fraction, test_fraction=args.test_fraction,
                      patience=args.patience, skip_invalid=args.skip_invalid, device=args.device,
                      num_threads=args.num_threads, dataset_profile=dataset_profile,
-                     cache=args.cache, resume=args.resume, num_workers=args.num_workers)
+                     cache=args.cache, resume=args.resume, num_workers=args.num_workers,
+                     save_every=args.save_every)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
 
