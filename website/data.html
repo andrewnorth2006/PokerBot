@@ -6,8 +6,11 @@
   <title>Data | Poker AI Bot</title>
   <meta name="description" content="The PHH hand-history dataset, which decisions become training examples, hand-level splits, and the known-card limitation.">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,6 +29,7 @@
         </ul>
       </nav>
     </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
   </header>
 
   <main id="main" tabindex="-1">
@@ -79,7 +83,7 @@
     <h2 id="size">Dataset size (preliminary)</h2>
     <p>Counts from the documented November 25, 2026 verification run. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11.</p>
     <div class="table-wrap" role="region" aria-labelledby="size-caption" tabindex="0">
-      <table>
+      <table id="split-table">
         <caption id="size-caption">Eligible decisions by split, verification run (preliminary)</caption>
         <thead><tr><th scope="col">Split</th><th scope="col" class="num">Hands</th><th scope="col" class="num">Decisions</th></tr></thead>
         <tbody>
@@ -90,6 +94,20 @@
         <tfoot><tr><th scope="row">Total</th><td class="num">3,798</td><td class="num">24,307</td></tr></tfoot>
       </table>
     </div>
+    <figure class="split-chart widget" data-split-chart data-source="split-table" hidden>
+      <figcaption><strong>Split sizes, verification run (preliminary).</strong> The same numbers as the table above, which remains the source of truth. Same caveats: zero fold labels, and only decisions with known hole cards.</figcaption>
+      <div class="segmented" role="group" aria-label="Measure">
+        <button type="button" class="seg-btn" data-measure="hands" aria-pressed="true">Hands</button>
+        <button type="button" class="seg-btn" data-measure="decisions" aria-pressed="false">Decisions</button>
+      </div>
+      <div class="split-plot">
+        <div class="split-bar" role="list" aria-label="Train, validation and test split sizes"></div>
+        <div class="split-tip" role="tooltip" hidden></div>
+      </div>
+      <ul class="split-legend"></ul>
+      <p class="split-total small muted"></p>
+    </figure>
+    <noscript><p class="widget-note">With JavaScript on, an interactive chart of these split sizes appears here. The table above has the same numbers.</p></noscript>
     <p><mark class="todo">[TODO: dataset size and which hand collections the final run uses, if the final run differs from the verification run]</mark></p>
   </section>
 
