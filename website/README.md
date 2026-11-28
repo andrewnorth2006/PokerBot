@@ -4,30 +4,72 @@ Static project website for Poker AI Bot (STAT 3654, Virginia Tech, Fall 2026, Te
 
 ## What is here
 
-Plain HTML and one stylesheet. No build step, no JavaScript, no external fonts or CDNs, so it works offline. All links are relative, so it also works under a GitHub Pages project path such as `/PokerBot/`.
+Plain HTML, one stylesheet and a few small ES modules. No build step, no framework, no external fonts, CDNs or analytics; the only third-party code is a vendored copy of three.js. All links are relative, so the site also works under a GitHub Pages project path such as `/PokerBot/`.
 
-| File | Page |
+**Works without JavaScript; JavaScript adds visualizations.** Every page is complete with JavaScript off. The interactive pieces are progressive enhancements, and each has a static fallback.
+
+| File | Contents |
 |---|---|
-| `index.html` | Overview: problem, pipeline diagram, key facts, related-work placeholder |
-| `data.html` | Data source, eligibility rules, splits, known-card limitation |
-| `methodology.html` | Preprocessing, encoding, model, masking, training, evaluation, inference |
+| `index.html` | Overview: 3D hero, problem, interactive pipeline, key facts, related-work placeholder |
+| `data.html` | Data source, eligibility rules, splits, known-card limitation, split-size chart |
+| `methodology.html` | Preprocessing, encoding (with the encoding explorer), model, masking (with the network and softmax demo), training, evaluation, inference |
 | `results.html` | Preliminary verification-run results, caveats, conclusion and future work |
 | `ethics.html` | Ethics and responsible use |
 | `demo.html` | Planned web demo (placeholder) and terminal play |
 | `team.html` | Members, course details, links |
-| `assets/style.css` | Shared styles (light/dark, print) |
+| `assets/style.css` | All styles (light/dark, reduced motion, print) |
 | `assets/favicon.svg` | Site icon |
+| `assets/js/main.js` | Entry module on every page: adds the `js` class, progress bar, scroll reveal, key-fact count-up, and loads the page widgets below with dynamic `import()` |
+| `assets/js/reveal.js` | Scroll reveal, reading-progress bar, count-up |
+| `assets/js/hero.js` | three.js hero scene (index only) |
+| `assets/js/suits.js` | Suit glyph paths shared by the hero and the card picker |
+| `assets/js/pipeline.js` | Interactive pipeline tabs (index) |
+| `assets/js/encoder.js` | Pure JS mirror of the repo's encoder v2 (no DOM) |
+| `assets/js/encoder-explorer.js` | Encoding explorer UI (methodology) |
+| `assets/js/mlp.js` | Network diagram and masked-softmax demo (methodology) |
+| `assets/js/chart.js` | Split-size chart (data); reads its numbers from the page's table |
+| `vendor/three/` | three.js 0.185.1 (MIT), see `vendor/README.md` |
+| `dev/` | Encoder cross-check: `make-encoder-fixtures.py`, `encoder-check.mjs`, `fixtures/` (not loaded by the site) |
 | `.nojekyll` | Tells GitHub Pages to serve files as-is |
 
-The header, nav and footer are repeated in each page. If you change one, change all seven.
+The header, nav and footer are repeated in each page. If you change one, change all seven. Navigation is plain links and never depends on JavaScript.
+
+### Graceful degradation
+
+- **No JavaScript** (or opened via `file://`, where browsers block ES modules): all text, tables and the static SVG diagrams are shown; each interactive widget shows a short `<noscript>` note instead.
+- **No WebGL, or three.js fails to load**: the hero keeps its static SVG table scene. `main.js` only loads three.js on the Overview page when WebGL is available, motion is not reduced and the browser has not asked to save data (`prefers-reduced-data` or Save-Data).
+- **`prefers-reduced-motion: reduce`**: no 3D scene (static SVG hero), no pulses, scroll reveal or count-up; widgets work without animated transitions.
+- The hero canvas is `aria-hidden` and decorative; its render loop pauses when off-screen or when the tab is hidden, the pixel ratio is capped (2, or 1.5 on narrow screens), and GPU resources are disposed on `pagehide`.
+- The widgets on the Methodology page use **illustrative inputs** you control. None of them shows output from the trained model.
 
 ## Preview locally
+
+ES modules need a web server (they do not load from `file://`):
 
 ```sh
 cd website && python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000/.
+
+## Developer checks
+
+From the repository root:
+
+```sh
+# JS encoder vs the repo's Python encoder (standard library only, no PyTorch)
+PYTHONPATH=src python3 website/dev/make-encoder-fixtures.py > website/dev/fixtures/encoder-v2-fixtures.json
+node website/dev/encoder-check.mjs
+
+# Syntax check every module
+for f in website/assets/js/*.js; do node --input-type=module --check < "$f"; done
+
+# HTML validation. The default preset flags two intentional patterns (lowercase
+# doctype, role="region" on scrollable table wrappers); everything else is clean.
+npx html-validate@8.18.2 website/*.html
+```
+
+The browser checks used for this branch (link and anchor resolution, console errors, overflow at 360/390/1280 px, widget assertions, WebGL through SwiftShader, no-JS and reduced-motion passes) were run with Playwright from outside the repo and are described in the pull request.
 
 ## Open TODOs
 
