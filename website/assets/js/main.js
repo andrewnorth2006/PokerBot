@@ -55,3 +55,4 @@ load('[data-pipeline]', './pipeline.js', 'mountPipeline');
 load('[data-explorer]', './encoder-explorer.js', 'mountExplorer');
 load('[data-mlp]', './mlp.js', 'mountMlp');
 load('[data-split-chart]', './chart.js', 'mountSplitChart');
+load('[data-results]', './results.js', 'mountResults');
