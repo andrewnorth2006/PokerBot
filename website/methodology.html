@@ -6,8 +6,11 @@
   <title>Methodology | Poker AI Bot</title>
   <meta name="description" content="Preprocessing, the 644-feature encoding, the MLP, legal-action masking, training, evaluation and inference.">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1e4d3b" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,9 +29,11 @@
         </ul>
       </nav>
     </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
   </header>
 
   <main id="main" tabindex="-1">
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><symbol id="suit-c" viewBox="0 0 100 100"><path d="M50 4a21 21 0 0 1 17.6 32.5A21 21 0 1 1 55 64q2 22 15 32H30q13-10 15-32a21 21 0 1 1-12.6-27.5A21 21 0 0 1 50 4z"/></symbol><symbol id="suit-d" viewBox="0 0 100 100"><path d="M50 2 88 50 50 98 12 50z"/></symbol><symbol id="suit-h" viewBox="0 0 100 100"><path d="M50 92C22 72 4 56 4 33 4 16 16 6 30 6c9 0 16 5 20 12 4-7 11-12 20-12 14 0 26 10 26 27 0 23-18 39-46 59z"/></symbol><symbol id="suit-s" viewBox="0 0 100 100"><path d="M50 4C60 22 96 38 96 62c0 15-11 24-24 24-8 0-14-4-18-9q2 13 14 19H32q12-6 14-19c-4 5-10 9-18 9C15 86 4 77 4 62 4 38 40 22 50 4z"/></symbol></svg>
 <div class="container">
   <p class="eyebrow">Methodology</p>
   <h1>From game state to action probabilities</h1>
@@ -38,9 +43,9 @@
     <h2 id="toc-heading">On this page</h2>
     <ol>
       <li><a href="#preprocessing">Preprocessing</a></li>
-      <li><a href="#encoding">Encoding</a></li>
+      <li><a href="#encoding">Encoding</a> (<a href="#explorer">explorer</a>)</li>
       <li><a href="#model">Model</a></li>
-      <li><a href="#masking">Legal-action masking</a></li>
+      <li><a href="#masking">Legal-action masking</a> (<a href="#mlp-demo">interactive demo</a>)</li>
       <li><a href="#training">Training</a></li>
       <li><a href="#evaluation">Evaluation</a></li>
       <li><a href="#inference">Inference</a></li>
@@ -111,6 +116,59 @@
         </tbody>
       </table>
     </div>
+
+    <h3 id="explorer">Encoding explorer</h3>
+    <p>Build a decision state and see exactly which of the 644 coordinates it sets. The vector is computed in your browser by a JavaScript copy of the encoder that is checked value for value against the repository's Python encoder.</p>
+    <div class="explorer widget" data-explorer hidden>
+      <p class="widget-note"><strong>What you can and cannot set here.</strong> Stacks, current-street contributions and the action history are not editable in this tool and encode as zero. The active and present flags are 1 for the seats at the table and 0 for the padding seats.</p>
+      <div class="explorer-controls">
+        <fieldset class="seg-field">
+          <legend>Street</legend>
+          <label><input type="radio" name="ex-street" value="preflop" checked> Preflop</label>
+          <label><input type="radio" name="ex-street" value="flop"> Flop</label>
+          <label><input type="radio" name="ex-street" value="turn"> Turn</label>
+          <label><input type="radio" name="ex-street" value="river"> River</label>
+        </fieldset>
+        <fieldset class="seg-field">
+          <legend>Clicking a card adds it to</legend>
+          <label><input type="radio" name="ex-target" value="hole" checked> Hole cards <span class="count" data-count="hole">0/2</span></label>
+          <label><input type="radio" name="ex-target" value="flop"> Flop <span class="count" data-count="flop">0/3</span></label>
+          <label><input type="radio" name="ex-target" value="turn"> Turn <span class="count" data-count="turn">0/1</span></label>
+          <label><input type="radio" name="ex-target" value="river"> River <span class="count" data-count="river">0/1</span></label>
+        </fieldset>
+        <div class="card-grid" role="group" aria-label="Deck: 4 suit rows (clubs, diamonds, hearts, spades) by 13 ranks (2 to A). Click a selected card to remove it."></div>
+        <div class="explorer-fields">
+          <label>Seats at the table
+            <select id="ex-seats">
+              <option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+            </select>
+          </label>
+          <label>Acting player's offset from the button
+            <select id="ex-offset"><option value="0">0 (on the button)</option></select>
+          </label>
+          <label>Pot (big blinds)
+            <input id="ex-pot" type="number" min="0" step="0.5" value="0" inputmode="decimal">
+          </label>
+          <label>Amount to call (big blinds)
+            <input id="ex-call" type="number" min="0" step="0.5" value="0" inputmode="decimal">
+          </label>
+        </div>
+        <div class="explorer-actions">
+          <button type="button" class="btn btn--primary" id="ex-example">Load worked example</button>
+          <button type="button" class="btn" id="ex-clear">Clear</button>
+          <button type="button" class="btn" id="ex-copy">Copy vector as JSON</button>
+        </div>
+        <textarea id="ex-copy-box" class="copy-box" rows="3" readonly hidden aria-label="Feature vector as JSON"></textarea>
+      </div>
+      <p class="explorer-status" role="status" aria-live="polite"></p>
+      <div class="explorer-summary">
+        <p class="explorer-readout" aria-live="polite">Non-zero coordinates: <strong>0</strong> of <strong>644</strong></p>
+        <p class="explorer-problems"></p>
+      </div>
+      <div class="vector" role="group" aria-label="The 644 feature values, block by block. Lit cells are non-zero and can be focused."></div>
+      <p class="cell-info" aria-live="polite">Hover or focus a lit cell to see what it encodes. Card cells show the index rule, for example As &rarr; 4 &times; 12 + 3 = 51.</p>
+    </div>
+    <noscript><p class="widget-note">The interactive explorer needs JavaScript. The layout table above lists every block of the vector.</p></noscript>
   </section>
 
   <section aria-labelledby="model">
@@ -139,6 +197,46 @@
       </table>
     </div>
     <p>If no action is legal, inference returns <code>None</code>.</p>
+
+    <h3 id="mlp-demo">Interactive: the network and masked softmax</h3>
+    <div class="mlp widget" data-mlp hidden>
+      <p class="illustrative-label">Illustrative logits you control. This is not output from the trained model.</p>
+      <div class="mlp-grid">
+        <figure class="mlp-net">
+          <div class="mlp-net-svg"></div>
+          <figcaption>A few representative nodes per layer; the labels give the true layer sizes. The moving dots are decoration, not real activations.</figcaption>
+        </figure>
+        <div class="softmax">
+          <div class="softmax-rows">
+            <div class="softmax-row">
+              <div class="softmax-name"><label for="sm-z0">Fold logit</label> <output data-logit-out for="sm-z0">0.0</output></div>
+              <input id="sm-z0" type="range" min="-5" max="5" step="0.1" value="0" data-logit>
+              <label class="softmax-legal"><input type="checkbox" data-legal checked> legal</label>
+              <div class="softmax-bar"><span data-bar></span></div>
+              <output class="softmax-prob" data-prob>0.3333</output>
+            </div>
+            <div class="softmax-row">
+              <div class="softmax-name"><label for="sm-z1">Check/call logit</label> <output data-logit-out for="sm-z1">0.0</output></div>
+              <input id="sm-z1" type="range" min="-5" max="5" step="0.1" value="0" data-logit>
+              <label class="softmax-legal"><input type="checkbox" data-legal checked> legal</label>
+              <div class="softmax-bar"><span data-bar></span></div>
+              <output class="softmax-prob" data-prob>0.3333</output>
+            </div>
+            <div class="softmax-row">
+              <div class="softmax-name"><label for="sm-z2">Bet/raise logit</label> <output data-logit-out for="sm-z2">0.0</output></div>
+              <input id="sm-z2" type="range" min="-5" max="5" step="0.1" value="0" data-logit>
+              <label class="softmax-legal"><input type="checkbox" data-legal checked> legal</label>
+              <div class="softmax-bar"><span data-bar></span></div>
+              <output class="softmax-prob" data-prob>0.3333</output>
+            </div>
+          </div>
+          <p class="softmax-actions"><button type="button" class="btn btn--primary" data-preset="repo">Repo example: logits [2.0, 1.0, 5.0], bet/raise illegal</button></p>
+          <p class="softmax-readout" aria-live="polite"></p>
+          <p class="small muted">Computed as in the repository: illegal logits become negative infinity, then a softmax over the rest. If no action is legal there is no decision (inference returns <code>None</code>).</p>
+        </div>
+      </div>
+    </div>
+    <noscript><p class="widget-note">The interactive network diagram and softmax demo need JavaScript. The table above shows the repository's masking example.</p></noscript>
   </section>
 
   <section aria-labelledby="training">
