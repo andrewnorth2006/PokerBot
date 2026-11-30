@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo | Poker AI Bot</title>
+  <meta name="description" content="A planned web demo of the model&#x27;s action probabilities, and the terminal play mode in the repository.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A1612">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container--wide">
+      <a class="wordmark" href="index.html">Poker AI Bot</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="data.html">Data</a></li>
+        <li><a href="methodology.html">Methodology</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="ethics.html">Ethics</a></li>
+        <li><a href="demo.html" aria-current="page">Demo</a></li>
+        <li><a href="team.html">Team</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+<div class="container">
+  <header class="page-head">
+  <p class="eyebrow">Demo</p>
+  <h1>Demo</h1>
+  <p class="lede">A web demo is planned but does not exist yet. This page describes what it will do.</p>
+  </header>
+
+  <div class="grid-2 grid-2--wide-left">
+  <section class="panel" aria-labelledby="planned">
+    <h2 id="planned">Planned web demo</h2>
+    <p>A Streamlit app is being developed on a separate branch, <code>web-app</code>. The plan is that a user enters or builds a game state and sees the model's probabilities for fold, check/call and bet/raise. Actions that are illegal in that state are shown at probability 0.</p>
+    <p class="button-disabled" aria-disabled="true">Live demo link not available yet <mark class="todo">[TODO: add live demo URL]</mark></p>
+    <figure class="placeholder" aria-label="Screenshot placeholder">
+      <p><mark class="todo">[TODO: screenshot of the demo once it is built]</mark></p>
+    </figure>
+    <p>Once available, the demo is for education only. See <a href="ethics.html">Ethics</a> for how we expect it to be used.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="terminal">
+    <h2 id="terminal">Available now: terminal play</h2>
+    <p>The repository already has a terminal play mode, <code>src/play.py</code>, that loads a saved checkpoint and plays against it in a local game. Setup and usage are described in <code>docs/TRAINING_AND_PLAY.md</code> in the repository.</p>
+  </section>
+  </div>
+</div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container--wide">
+      <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
+      <p>Status: draft, preliminary results</p>
+    </div>
+  </footer>
+</body>
+</html>

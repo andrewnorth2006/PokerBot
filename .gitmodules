@@ -1,4 +1,0 @@
-[submodule "real_data/phh-dataset"]
-	path = real_data/phh-dataset
-	url = https://github.com/uoftcprg/phh-dataset.git
-	shallow = true

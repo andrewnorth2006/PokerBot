@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data | Poker AI Bot</title>
+  <meta name="description" content="The hand-history sources for the human and heads-up robot workflows, which decisions become training examples, splits, and the known-card limitation.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0A1612">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container--wide">
+      <a class="wordmark" href="index.html">Poker AI Bot</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="data.html" aria-current="page">Data</a></li>
+        <li><a href="methodology.html">Methodology</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="ethics.html">Ethics</a></li>
+        <li><a href="demo.html">Demo</a></li>
+        <li><a href="team.html">Team</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span></span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+<div class="container">
+  <header class="page-head">
+    <div class="page-head-grid">
+      <div class="page-head-text">
+  <p class="eyebrow">Data</p>
+  <h1>Hand histories and training examples</h1>
+  <p class="lede">The model learns from recorded poker hands: human hands, or heads-up robot hands for a separate robot model. Whether a hand counts as human or robot is set by which source files are selected, not by player names. Each training example is one decision by one player whose two hole cards are known.</p>
+      </div>
+      <div class="page-head-aside">
+  <div class="callout">
+    <p class="callout-title">Key limitation: early folds are underrepresented</p>
+    <p>Only decisions where the acting player's hole cards are known qualify as training examples, which means showdown or revealed-card hands. As a result, the data underrepresents early folders. In the documented verification run, the eligible human examples contain <strong>zero fold labels in every split</strong>. The repository README flags this in capital letters.</p>
+  </div>
+      </div>
+    </div>
+  </header>
+
+  <section aria-labelledby="source">
+    <h2 id="source">Source</h2>
+    <div class="grid-2 grid-2--wide-right">
+      <div>
+    <p>We use the <a href="https://github.com/uoftcprg/phh-dataset" rel="noopener">Poker Hand History (PHH) dataset</a> ("A dataset of poker hand histories") from the University of Toronto Computer Poker Student Research Group.</p>
+    <p>The parser reads raw <code>.phh</code> and <code>.phhs</code> files, including the numbered TOML sections used in <code>.phhs</code> collections, and optional <code>.jsonl</code> files of prepared hands.</p>
+      </div>
+    <dl class="fact-grid">
+      <div><dt>In the repo</dt><dd>The dataset checkout <code>real_data/phh-dataset</code> (pinned in the repo to commit <code>e47fbd5816372360bade4de5d712346fe1bb70f6</code>)</dd></div>
+      <div><dt>Training path</dt><dd><code>real_data/phh-dataset/data/human_hands</code> (human hands)</dd></div>
+      <div><dt>Test fixtures</dt><dd>The bundled Pluribus hand files are used to test the pipeline. Their moves are not training labels.</dd></div>
+      <div><dt>Robot path</dt><dd>A separate heads-up model trains on robot heads-up no-limit hands (for example ACPC <code>2p_nolimit</code> files) with <code>train_robot.py</code> and the <code>robot-headsup</code> profile. It always uses 2 seats, which gives 444 features. Run-specific numbers belong on the <a href="results.html">Results page</a>, not here.</dd></div>
+    </dl>
+    </div>
+  </section>
+
+  <section aria-labelledby="eligibility">
+    <h2 id="eligibility">From hands to examples</h2>
+    <div class="grid-3">
+    <div class="panel">
+    <h3>Hand-level checks</h3>
+    <ul>
+      <li>Betting must follow clockwise order.</li>
+      <li>Logs that end with a decision still outstanding are rejected.</li>
+      <li>Source hands are deduplicated before any examples are produced. The provenance of duplicates is kept, and conflicting copies of the same site hand stop the run.</li>
+      <li>Conflicting holdings and duplicate physical cards are rejected.</li>
+    </ul>
+    </div>
+    <div class="panel">
+    <h3>Which decisions are labeled</h3>
+    <ul>
+      <li>A decision becomes an example only if the acting player's <strong>two</strong> hole cards are fully known, either from the deal or recovered from a later show/muck (<code>sm</code>) event. One known card is not enough.</li>
+      <li>A player whose cards are revealed only at a later showdown still contributes their earlier decisions, because they knew their own cards at the time.</li>
+      <li>Other players' actions still update the public state (pot, stacks, bets, who is active, betting history) but are not labeled unless their own cards are known.</li>
+      <li>This is the rule for human hands (the <code>standard</code> profile): one player's complete holding is enough. The heads-up robot profile (<code>robot-headsup</code>) is stricter: a hand needs exactly two players and complete recoverable holdings for both, and then both players' actions become labels.</li>
+    </ul>
+    </div>
+    <div class="panel">
+    <h3>What a snapshot contains</h3>
+    <p>Each snapshot is taken immediately before the target action. It contains only the acting player's own cards and public information. Opponents' private cards, later board cards and hand outcomes are never used as features.</p>
+    </div>
+    </div>
+  </section>
+
+  <section class="panel strip" aria-labelledby="splits">
+    <h2 id="splits">Train, validation and test splits</h2>
+    <p>Splits are approximately 80 / 10 / 10. In raw-input training, which is the human default and is also used for raw robot runs, each deduplicated source hand is assigned to a split by a seeded SHA-256 hash, so every decision from the same hand lands in the same split. This prevents decisions from one hand appearing in both training and test data.</p>
+    <p>Prepared caches can group hands before hashing. Robot cache preparation defaults to <code>--split-by acpc-run</code>: recognized ACPC filenames are grouped by competition year and run number across bot matchups and seat permutations, and unrecognized names fall back to whole-file groups. This reduces leakage among related records but does not prove that deals are independent across an archive. Standard/human cache preparation defaults to <code>--split-by hand</code>; <code>--split-by file</code> is also supported. A prepared cache fixes split membership, so changing the training seed does not move hands between splits.</p>
+  </section>
+
+  <section aria-labelledby="size">
+    <h2 id="size">Dataset size (preliminary)</h2>
+    <p>Counts from the documented November 25, 2026 verification run. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11.</p>
+    <div class="auto-grid">
+    <div class="table-wrap" role="region" aria-labelledby="size-caption" tabindex="0">
+      <table id="split-table">
+        <caption id="size-caption">Eligible decisions by split, verification run (preliminary)</caption>
+        <thead><tr><th scope="col">Split</th><th scope="col" class="num">Hands</th><th scope="col" class="num">Decisions</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Training</th><td class="num">3,075</td><td class="num">19,582</td></tr>
+          <tr><th scope="row">Validation</th><td class="num">338</td><td class="num">2,162</td></tr>
+          <tr><th scope="row">Test</th><td class="num">385</td><td class="num">2,563</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row">Total</th><td class="num">3,798</td><td class="num">24,307</td></tr></tfoot>
+      </table>
+    </div>
+    <figure class="split-chart widget" data-split-chart data-source="split-table" hidden>
+      <figcaption><strong>Split sizes, verification run (preliminary).</strong> The same numbers as the table above, which remains the source of truth. Same caveats: zero fold labels, and only decisions with known hole cards.</figcaption>
+      <div class="segmented" role="group" aria-label="Measure">
+        <button type="button" class="seg-btn" data-measure="hands" aria-pressed="true">Hands</button>
+        <button type="button" class="seg-btn" data-measure="decisions" aria-pressed="false">Decisions</button>
+      </div>
+      <div class="split-plot">
+        <div class="split-bar" role="list" aria-label="Train, validation and test split sizes"></div>
+        <div class="split-tip" role="tooltip" hidden></div>
+      </div>
+      <ul class="split-legend"></ul>
+      <p class="split-total small muted"></p>
+    </figure>
+    <noscript><p class="widget-note">With JavaScript on, an interactive chart of these split sizes appears here. The table above has the same numbers.</p></noscript>
+    </div>
+    <p><mark class="todo">[TODO: dataset size and which hand collections the final run uses, if the final run differs from the verification run]</mark></p>
+    <p><mark class="todo">[TODO: split sizes for any prepared cache, such as a robot cache, should be taken from that cache's <code>manifest.json</code>]</mark></p>
+  </section>
+
+  <section class="panel strip" aria-labelledby="open">
+    <h2 id="open">Open items</h2>
+    <ul>
+      <li><mark class="todo">[TODO: confirm the dataset license/terms and whether player identities are anonymized, from the phh-dataset repository, before the final paper]</mark></li>
+      <li><mark class="todo">[TODO: add exploratory data visualizations (for example the action-class distribution) once generated from real data]</mark></li>
+    </ul>
+  </section>
+</div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container--wide">
+      <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
+      <p>Status: draft, preliminary results</p>
+    </div>
+  </footer>
+</body>
+</html>

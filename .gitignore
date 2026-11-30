@@ -1,23 +1,12 @@
-# Local experiments
 src/jdctest/
-
-# Python
-.venv/
-venv/
-env/
 __pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.ipynb_checkpoints/
-
-# Generated data (see docs/SPEC.md, section 4.6)
-/data/
-
-# OS and editor
+*.pyc
 .DS_Store
-.idea/
-.vscode/
-*.swp
+zenodo/
+zendo/
+data/processed/
+data/cache/
+data/sessions/
+3p-hands
+poker-hand-histories.zip
+.venv/
