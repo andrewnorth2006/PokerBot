@@ -113,7 +113,7 @@ class CacheTests(unittest.TestCase):
                 prepared(source, cache, resume=True)
 
     def test_interrupted_training_resumes_identically_to_uninterrupted_cpu_run(self):
-        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output:
             root = Path(directory)
             source = root / 'raw.phhs'
             write_robots(source)
@@ -137,6 +137,10 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(saved['history'][0]['train_accuracy'],
                              reference['history'][0]['train_accuracy'])
             resumed = run_training(root / 'cache', root / 'resumed', resume=True, **options)
+            self.assertIn(f'Resumed {root / "resumed/last.pt"}: completed epoch 1; next epoch 2',
+                          output.getvalue())
+            self.assertIn(f'Recovery checkpoint saved: {root / "resumed/last.pt"} (epoch 3)',
+                          output.getvalue())
             self.assertEqual(reference['history'], resumed['history'])
             self.assertEqual(reference['test'], resumed['test'])
             self.assertEqual(load_policy(resumed['checkpoint']).config, CONFIG)

@@ -128,6 +128,21 @@ training accuracy is not reconstructed. To save console output as text, append
 `2>&1 | tee -a training.txt` to the training command (use `set -o pipefail` in
 Bash to preserve a training failure's exit status).
 
+The startup log records the source and output paths, cache/resume mode, encoder
+layout, GPU name, PyTorch version, and training options (including batch size,
+workers, threads, learning rate, hidden layers, seed, and patience). Split sizes
+are printed separately. Each completed training/validation phase reports wall
+time and decisions per second, including data loading. Epoch totals include
+checkpoint saves. Final test timing and elapsed time for the current invocation
+are also printed; resumed runs do not include time spent in earlier invocations.
+GPU phase boundaries synchronize before measuring elapsed time. Timing is console
+output only, so it does not change the reproducible metrics in saved history.
+
+Checkpoint messages identify new best models, unchanged best models, numbered
+snapshots, and recovery saves. Each epoch reports the early-stopping counter and
+best epoch. Resuming prints the last completed epoch and the next epoch to run.
+Phase timings are printed at phase completion, not as periodic progress updates.
+
 Output files:
 
 - `best.pt`: validation-selected model for inference and play.

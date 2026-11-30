@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from time import perf_counter
 
 import torch
 from torch import nn
@@ -20,6 +21,18 @@ from pokerbot.learning.cache import atomic_json, cache_loaders, read_cache
 
 
 CHECKPOINT_VERSION = 1
+
+
+def _phase_clock(device: torch.device) -> float:
+    """Include queued GPU work in wall-clock phase timings."""
+    if device.type == 'cuda':
+        torch.cuda.synchronize(device)
+    return perf_counter()
+
+
+def _timing_summary(label: str, seconds: float, decisions: int) -> str:
+    rate = decisions / seconds if seconds > 0 else 0.0
+    return f'{label}: {seconds:.2f}s, {rate:,.0f} decisions/s'
 
 
 def make_loader(
@@ -193,6 +206,7 @@ def run_training(
     cache: bool = False, resume: bool = False, num_workers: int = 0, save_every: int = 0,
 ) -> dict:
     """Select by validation loss, then evaluate the best model on test once."""
+    run_started = perf_counter()
     if epochs <= 0 or batch_size <= 0 or patience <= 0 or num_threads <= 0:
         raise ValueError('Epochs, batch size, patience, and thread count must be positive')
     if type(save_every) is not int or save_every < 0:
@@ -265,6 +279,11 @@ def run_training(
                         'hidden_dims': list(hidden_dims), 'seed': seed, 'patience': patience,
                         'device': str(selected_device), 'num_threads': num_threads,
                         'split': dataset_report['split'], 'torch_version': str(torch.__version__)}
+    run_config = {**training_options, 'source': str(Path(source).resolve()),
+                  'output_dir': str(output_dir.resolve()), 'cache': cache, 'resume': resume,
+                  'encoding_config': config.to_dict(), 'feature_count': config.feature_count,
+                  'gpu': torch.cuda.get_device_name(selected_device) if selected_device.type == 'cuda' else None}
+    print('Run configuration:\n' + json.dumps(run_config, indent=2), flush=True)
     history = []
     best_loss, best_epoch, best_validation = math.inf, 0, None
     start_epoch = 1
@@ -288,13 +307,27 @@ def run_training(
         torch.save(saved['best_checkpoint'], temporary)
         temporary.replace(checkpoint_path)
         start_epoch = saved['epoch'] + 1
+        print(f'Resumed {resume_path}: completed epoch {saved["epoch"]}; '
+              f'next epoch {start_epoch}; best epoch {best_epoch} '
+              f'(validation_loss={best_loss:.6f}).', flush=True)
     for epoch in range(start_epoch, epochs + 1):
         if history and history[-1]['epoch'] - best_epoch >= patience:
             break
         if cache:
             loaders['train'].dataset.set_epoch(epoch)
+        epoch_started = _phase_clock(selected_device)
+        print(f'Epoch {epoch}/{epochs}: training started.', flush=True)
         loss, accuracy = train_epoch(model, loaders['train'], optimizer, selected_device)
+        train_finished = _phase_clock(selected_device)
+        train_seconds = train_finished - epoch_started
+        print(_timing_summary('Training finished', train_seconds,
+                              dataset_report['splits']['train']['decision_count']) +
+              '; validation started.', flush=True)
+        validation_started = _phase_clock(selected_device)
         validation = evaluate(model, loaders['validation'], selected_device)
+        validation_seconds = _phase_clock(selected_device) - validation_started
+        print(_timing_summary('Validation finished', validation_seconds,
+                              dataset_report['splits']['validation']['decision_count']), flush=True)
         history.append({'epoch': epoch, 'train_loss': loss, 'train_accuracy': accuracy,
                         'validation': validation})
         print(f'Epoch {epoch}/{epochs}: train_loss={loss:.4f}, '
@@ -302,9 +335,15 @@ def run_training(
               f'validation_loss={validation["loss"]:.4f}, '
               f'validation_accuracy={validation["accuracy"]:.3f}', flush=True)
         if validation['loss'] < best_loss:
+            previous_best = f'{best_loss:.6f}' if math.isfinite(best_loss) else 'none'
             best_loss, best_epoch, best_validation = validation['loss'], epoch, validation
             save_checkpoint(checkpoint_path, model, config, epoch=epoch,
                             validation=validation, training_options=training_options)
+            print(f'Best checkpoint saved: {checkpoint_path}; validation_loss '
+                  f'{previous_best} -> {best_loss:.6f}.', flush=True)
+        else:
+            print(f'Best checkpoint unchanged: epoch {best_epoch}, '
+                  f'validation_loss={best_loss:.6f}.', flush=True)
         if save_every and epoch % save_every == 0:
             snapshot_path = output_dir / f'epoch-{epoch:04d}.pt'
             save_checkpoint(snapshot_path, model, config, epoch=epoch,
@@ -320,18 +359,32 @@ def run_training(
             temporary = resume_path.with_suffix('.tmp')
             torch.save(saved, temporary)
             temporary.replace(resume_path)
+            print(f'Recovery checkpoint saved: {resume_path} (epoch {epoch}).', flush=True)
+        epoch_seconds = _phase_clock(selected_device) - epoch_started
+        print(f'Epoch {epoch} timing: train={train_seconds:.2f}s, '
+              f'validation={validation_seconds:.2f}s, total={epoch_seconds:.2f}s '
+              f'(includes checkpoint saves); elapsed this invocation={perf_counter() - run_started:.2f}s.',
+              flush=True)
+        print(f'Early-stopping status: {epoch - best_epoch}/{patience} epochs without '
+              f'validation improvement; best epoch={best_epoch}.', flush=True)
         if epoch - best_epoch >= patience:
             print(f'Early stopping after {patience} epochs without validation improvement.', flush=True)
             break
 
     policy = load_policy(checkpoint_path, device=selected_device)
+    print(f'Final test evaluation started using best epoch {best_epoch}.', flush=True)
+    test_started = _phase_clock(selected_device)
     test = evaluate(policy.model, loaders['test'], selected_device)
+    test_seconds = _phase_clock(selected_device) - test_started
+    print(_timing_summary('Test finished', test_seconds,
+                          dataset_report['splits']['test']['decision_count']), flush=True)
     report = {'dataset': dataset_report, 'training': training_options, 'history': history,
               'best_epoch': best_epoch, 'epochs_trained': len(history), 'validation': best_validation,
               'test': test, 'checkpoint': str(checkpoint_path.resolve())}
     atomic_json(report_path, report)
     print(f'Best epoch: {best_epoch}; test_loss={test["loss"]:.4f}, '
           f'test_accuracy={test["accuracy"]:.3f}\nCheckpoint: {checkpoint_path}\nReport: {report_path}', flush=True)
+    print(f'Run completed: elapsed this invocation={perf_counter() - run_started:.2f}s.', flush=True)
     return report
 
 

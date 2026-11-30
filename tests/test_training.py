@@ -3,6 +3,7 @@
 from contextlib import redirect_stdout
 from copy import deepcopy
 from io import StringIO
+from itertools import count
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,7 +20,7 @@ except ModuleNotFoundError:
 from pokerbot.encoding.numeric import NumericPokerState, NumericTargetAction, NumericTrainingExample
 from pokerbot.encoding.config import EncodingConfig
 from pokerbot.learning.trainer import (ActionPolicy, MLP, evaluate, load_policy, make_loader,
-                      masked_logits, run_training, save_checkpoint, train_epoch)
+                      masked_logits, run_training, save_checkpoint, train_epoch, _phase_clock)
 from pokerbot.learning.dataset import SPLITS, hand_split, load_training_data
 
 
@@ -124,6 +125,18 @@ class TrainingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         torch.set_num_threads(1)
+
+    def test_phase_clock_waits_for_gpu_before_reading_time(self):
+        events = []
+        with patch('pokerbot.learning.trainer.torch.cuda.synchronize',
+                   side_effect=lambda device: events.append(str(device))), \
+                patch('pokerbot.learning.trainer.perf_counter',
+                      side_effect=lambda: events.append('clock') or 12.0):
+            self.assertEqual(_phase_clock(torch.device('cuda:0')), 12.0)
+            self.assertEqual(events, ['cuda:0', 'clock'])
+            events.clear()
+            self.assertEqual(_phase_clock(torch.device('cpu')), 12.0)
+            self.assertEqual(events, ['clock'])
 
     def test_mask_removes_illegal_probability_and_illegal_gradient(self):
         logits = torch.tensor([[2.0, 1.0, 100.0]], requires_grad=True)
@@ -235,12 +248,25 @@ class TrainingTests(unittest.TestCase):
                 load_policy(path)
 
     def test_end_to_end_training_report_checkpoint_and_seed_reproducibility(self):
-        with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output:
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output, \
+                patch('pokerbot.learning.trainer._phase_clock', side_effect=count(0, 2)):
             source = Path(directory) / 'hands.phhs'
             write_corpus(source)
             reports = [run_training(source, Path(directory) / str(i), config=CONFIG, epochs=2,
                                     hidden_dims=(8,), device='cpu', num_threads=1) for i in range(2)]
             first, second = reports
+            log = output.getvalue()
+            self.assertIn('Run configuration:', log)
+            self.assertIn(f'"source": {json.dumps(str(source.resolve()))}', log)
+            for key in ('output_dir', 'batch_size', 'num_workers', 'num_threads', 'learning_rate',
+                        'hidden_dims', 'seed', 'gpu', 'encoding_config'):
+                self.assertIn(f'"{key}":', log)
+            decisions = first['dataset']['splits']['train']['decision_count']
+            self.assertIn(f'Training finished: 2.00s, {decisions / 2:,.0f} decisions/s', log)
+            self.assertIn('Validation finished: 2.00s', log)
+            self.assertIn('total=8.00s (includes checkpoint saves)', log)
+            self.assertIn('Test finished: 2.00s', log)
+            self.assertIn('Run completed: elapsed this invocation=', log)
             self.assertEqual(list((Path(directory) / '0').glob('epoch-*.pt')), [])
             self.assertEqual(first['history'], second['history'])
             for epoch in first['history']:
@@ -257,7 +283,7 @@ class TrainingTests(unittest.TestCase):
                 run_training(source, Path(directory) / '0')
 
     def test_early_stopping_saves_best_validation_and_tests_only_after_selection(self):
-        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output:
             source = Path(directory) / 'hands.phhs'
             write_corpus(source)
             validation = [{'loss': loss, 'accuracy': .5} for loss in (.3, .4, .5)]
@@ -267,6 +293,12 @@ class TrainingTests(unittest.TestCase):
                                       hidden_dims=(8,), patience=2, device='cpu', num_threads=1,
                                       save_every=1)
             self.assertEqual(evaluation.call_count, 4)
+            log = output.getvalue()
+            self.assertEqual(log.count('Best checkpoint saved:'), 1)
+            self.assertEqual(log.count('Best checkpoint unchanged:'), 2)
+            self.assertEqual(log.count('Epoch checkpoint:'), 3)
+            self.assertIn('Early-stopping status: 0/2', log)
+            self.assertIn('Early-stopping status: 2/2', log)
             self.assertEqual(report['best_epoch'], 1)
             self.assertEqual(report['epochs_trained'], 3)
             self.assertEqual(report['validation'], validation[0])
