@@ -73,23 +73,27 @@ def masked_logits(logits: torch.Tensor, legal_masks: torch.Tensor) -> torch.Tens
 
 
 def train_epoch(model: nn.Module, loader: DataLoader, optimizer: torch.optim.Optimizer,
-                device: torch.device) -> float:
+                device: torch.device) -> tuple[float, float]:
+    """Return mean loss and accuracy from predictions before each batch's update."""
     model.train()
     total_loss = 0.0
+    total_correct = torch.zeros((), dtype=torch.long, device=device)
     num_examples = 0
     for features, actions, legal_masks in loader:
         features, actions, legal_masks = (x.to(device) for x in (features, actions, legal_masks))
         optimizer.zero_grad(set_to_none=True)
-        loss = nn.functional.cross_entropy(masked_logits(model(features), legal_masks), actions)
+        logits = masked_logits(model(features), legal_masks)
+        loss = nn.functional.cross_entropy(logits, actions)
         if not torch.isfinite(loss):
             raise ValueError('Training loss is nonfinite; check labels and learning rate')
+        total_correct += (logits.detach().argmax(dim=1) == actions).sum()
         loss.backward()
         optimizer.step()
         total_loss += loss.item() * features.size(0)
         num_examples += features.size(0)
     if not num_examples:
         raise ValueError('Training loader contains no examples')
-    return total_loss / num_examples
+    return total_loss / num_examples, total_correct.item() / num_examples
 
 
 @torch.inference_mode()
@@ -289,10 +293,12 @@ def run_training(
             break
         if cache:
             loaders['train'].dataset.set_epoch(epoch)
-        loss = train_epoch(model, loaders['train'], optimizer, selected_device)
+        loss, accuracy = train_epoch(model, loaders['train'], optimizer, selected_device)
         validation = evaluate(model, loaders['validation'], selected_device)
-        history.append({'epoch': epoch, 'train_loss': loss, 'validation': validation})
+        history.append({'epoch': epoch, 'train_loss': loss, 'train_accuracy': accuracy,
+                        'validation': validation})
         print(f'Epoch {epoch}/{epochs}: train_loss={loss:.4f}, '
+              f'train_accuracy={accuracy:.3f}, '
               f'validation_loss={validation["loss"]:.4f}, '
               f'validation_accuracy={validation["accuracy"]:.3f}', flush=True)
         if validation['loss'] < best_loss:

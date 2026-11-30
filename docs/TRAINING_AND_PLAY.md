@@ -117,7 +117,18 @@ GPU does not guarantee faster training on small datasets. Compare CPU and GPU
 throughput on the pilot before committing to a long run. Do not infer full-corpus
 training time from raw archive size alone.
 
-The run writes:
+Each epoch prints training loss and training accuracy alongside validation loss
+and accuracy. Training accuracy counts the masked predictions made during the
+training pass, before each batch updates the weights; it does not require a
+second pass over the training split. Validation uses the weights at the end of
+the epoch. Both accuracies are fractions from 0 to 1 (for example, 0.750 is 75%).
+The epoch history in `report.json` and cached-run `last.pt` also saves
+`train_accuracy`. Older resumed epochs retain their original metrics; missing
+training accuracy is not reconstructed. To save console output as text, append
+`2>&1 | tee -a training.txt` to the training command (use `set -o pipefail` in
+Bash to preserve a training failure's exit status).
+
+Output files:
 
 - `best.pt`: validation-selected model for inference and play.
 - `last.pt`: cached-run recovery state, saved after each complete epoch, including

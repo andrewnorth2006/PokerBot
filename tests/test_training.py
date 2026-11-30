@@ -189,6 +189,24 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(metrics['per_action']['f']['recall'], .5)
         self.assertEqual(metrics['per_action']['cc']['precision'], .5)
 
+    def test_training_accuracy_masks_illegal_actions_and_weights_partial_batches(self):
+        examples = [example(0, (5, 0, 0)), example(0, (0, 5, 0)),
+                    example(1, (0, 5, 100), (True, True, False)),
+                    example(2, (0, 0, 5)), example(2, (5, 0, 0))]
+        loader = make_loader(examples, CONFIG, batch_size=2, shuffle=False)
+        model = torch.nn.Linear(CONFIG.feature_count, 3, bias=False)
+        with torch.no_grad():
+            model.weight.zero_()
+            model.weight[:, :3].copy_(torch.eye(3))
+        device = torch.device('cpu')
+        expected = evaluate(model, loader, device)
+        optimizer = torch.optim.SGD(model.parameters(), lr=0)
+        with patch.object(model, 'forward', wraps=model.forward) as forward:
+            loss, accuracy = train_epoch(model, loader, optimizer, device)
+        self.assertEqual(forward.call_count, 3)  # No extra prediction pass.
+        self.assertAlmostEqual(loss, expected['loss'])
+        self.assertEqual(accuracy, 3 / 5)
+
     def test_checkpoint_roundtrip_masks_and_unlabelled_inference(self):
         state = generate_states(hand(FULL_HAND))[0]
         state.target = None
@@ -217,7 +235,7 @@ class TrainingTests(unittest.TestCase):
                 load_policy(path)
 
     def test_end_to_end_training_report_checkpoint_and_seed_reproducibility(self):
-        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output:
             source = Path(directory) / 'hands.phhs'
             write_corpus(source)
             reports = [run_training(source, Path(directory) / str(i), config=CONFIG, epochs=2,
@@ -225,6 +243,10 @@ class TrainingTests(unittest.TestCase):
             first, second = reports
             self.assertEqual(list((Path(directory) / '0').glob('epoch-*.pt')), [])
             self.assertEqual(first['history'], second['history'])
+            for epoch in first['history']:
+                self.assertGreaterEqual(epoch['train_accuracy'], 0)
+                self.assertLessEqual(epoch['train_accuracy'], 1)
+                self.assertIn(f'train_accuracy={epoch["train_accuracy"]:.3f}', output.getvalue())
             self.assertEqual(first['test'], second['test'])
             self.assertEqual(first['best_epoch'], min(first['history'], key=lambda e: e['validation']['loss'])['epoch'])
             self.assertEqual(first['test']['decision_count'], first['dataset']['splits']['test']['decision_count'])

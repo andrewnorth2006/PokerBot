@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from test_training_robot import CONFIG, robot_record, write_robots
+import torch
 from pokerbot.learning.cache import build_cache, cache_loaders, read_cache, split_group
 from pokerbot.learning.dataset import load_training_data
 from pokerbot.learning.trainer import load_policy, run_training, train_epoch
@@ -132,6 +133,9 @@ class CacheTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'simulated interruption'):
                     run_training(root / 'cache', root / 'resumed', **options)
             self.assertTrue((root / 'resumed/last.pt').exists())
+            saved = torch.load(root / 'resumed/last.pt', weights_only=True)
+            self.assertEqual(saved['history'][0]['train_accuracy'],
+                             reference['history'][0]['train_accuracy'])
             resumed = run_training(root / 'cache', root / 'resumed', resume=True, **options)
             self.assertEqual(reference['history'], resumed['history'])
             self.assertEqual(reference['test'], resumed['test'])
