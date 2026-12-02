@@ -1,0 +1,215 @@
+/home/anorth/.hermes/sandboxes/docker/default/workspace/PokerBot/.venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+train: 2177523 hands, 13400861 decisions; actions={'f': 0, 'cc': 9300644, 'cbr': 4100217}
+validation: 272802 hands, 1682306 decisions; actions={'f': 0, 'cc': 1168152, 'cbr': 514154}
+test: 271307 hands, 1672022 decisions; actions={'f': 0, 'cc': 1161659, 'cbr': 510363}
+Rejected hands: 905861; without examples: 17833321; device: cuda
+Warning: no training examples for f; these actions have no positive examples to learn from.
+Run configuration:
+{
+  "dataset_profile": "standard",
+  "cache_manifest_sha256": "0edcfe87eff9c0b8a820a8877152b0551ca2509790800157d974d287991872e2",
+  "num_workers": 8,
+  "epochs": 20,
+  "batch_size": 2048,
+  "learning_rate": 0.0003,
+  "save_every": 5,
+  "hidden_dims": [
+    512,
+    256,
+    128
+  ],
+  "seed": 42,
+  "patience": 5,
+  "device": "cuda",
+  "num_threads": 4,
+  "split": {
+    "algorithm": "sha256-group-v1",
+    "group_by": "hand",
+    "seed": 42,
+    "validation_fraction": 0.1,
+    "test_fraction": 0.1
+  },
+  "torch_version": "2.15.0+cu132",
+  "source": "/home/anorth/.hermes/sandboxes/docker/default/workspace/PokerBot/data/cache/human",
+  "output_dir": "/home/anorth/.hermes/sandboxes/docker/default/workspace/PokerBot/data/training/human-full-20261202-120412",
+  "cache": true,
+  "resume": false,
+  "encoding_config": {
+    "max_players": 10,
+    "history_length": 20,
+    "encoding_version": 2
+  },
+  "feature_count": 644,
+  "gpu": "NVIDIA GB10"
+}
+Epoch 1/20: training started.
+Training finished: 47.06s, 284,776 decisions/s; validation started.
+Validation finished: 14.65s, 114,859 decisions/s
+Epoch 1/20: train_loss=0.5128, train_accuracy=0.745, validation_loss=0.4922, validation_accuracy=0.761
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss none -> 0.492242.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 1).
+Epoch 1 timing: train=47.06s, validation=14.65s, total=61.73s (includes checkpoint saves); elapsed this invocation=62.84s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=1.
+Epoch 2/20: training started.
+Training finished: 47.95s, 279,501 decisions/s; validation started.
+Validation finished: 14.83s, 113,441 decisions/s
+Epoch 2/20: train_loss=0.4871, train_accuracy=0.764, validation_loss=0.4802, validation_accuracy=0.769
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.492242 -> 0.480162.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 2).
+Epoch 2 timing: train=47.95s, validation=14.83s, total=62.83s (includes checkpoint saves); elapsed this invocation=125.67s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=2.
+Epoch 3/20: training started.
+Training finished: 46.85s, 286,068 decisions/s; validation started.
+Validation finished: 14.60s, 115,207 decisions/s
+Epoch 3/20: train_loss=0.4755, train_accuracy=0.772, validation_loss=0.4701, validation_accuracy=0.776
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.480162 -> 0.470085.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 3).
+Epoch 3 timing: train=46.85s, validation=14.60s, total=61.49s (includes checkpoint saves); elapsed this invocation=187.16s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=3.
+Epoch 4/20: training started.
+Training finished: 47.48s, 282,269 decisions/s; validation started.
+Validation finished: 13.92s, 120,894 decisions/s
+Epoch 4/20: train_loss=0.4673, train_accuracy=0.777, validation_loss=0.4648, validation_accuracy=0.779
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.470085 -> 0.464772.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 4).
+Epoch 4 timing: train=47.48s, validation=13.92s, total=61.44s (includes checkpoint saves); elapsed this invocation=248.60s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=4.
+Epoch 5/20: training started.
+Training finished: 47.14s, 284,262 decisions/s; validation started.
+Validation finished: 14.14s, 118,954 decisions/s
+Epoch 5/20: train_loss=0.4624, train_accuracy=0.780, validation_loss=0.4595, validation_accuracy=0.782
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.464772 -> 0.459494.
+Epoch checkpoint: data/training/human-full-20261202-120412/epoch-0005.pt
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 5).
+Epoch 5 timing: train=47.14s, validation=14.14s, total=61.35s (includes checkpoint saves); elapsed this invocation=309.95s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=5.
+Epoch 6/20: training started.
+Training finished: 48.36s, 277,078 decisions/s; validation started.
+Validation finished: 14.89s, 113,013 decisions/s
+Epoch 6/20: train_loss=0.4581, train_accuracy=0.783, validation_loss=0.4568, validation_accuracy=0.784
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.459494 -> 0.456824.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 6).
+Epoch 6 timing: train=48.36s, validation=14.89s, total=63.30s (includes checkpoint saves); elapsed this invocation=373.24s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=6.
+Epoch 7/20: training started.
+Training finished: 55.54s, 241,282 decisions/s; validation started.
+Validation finished: 14.44s, 116,467 decisions/s
+Epoch 7/20: train_loss=0.4548, train_accuracy=0.785, validation_loss=0.4558, validation_accuracy=0.784
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.456824 -> 0.455829.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 7).
+Epoch 7 timing: train=55.54s, validation=14.44s, total=70.02s (includes checkpoint saves); elapsed this invocation=443.27s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=7.
+Epoch 8/20: training started.
+Training finished: 59.57s, 224,976 decisions/s; validation started.
+Validation finished: 14.30s, 117,680 decisions/s
+Epoch 8/20: train_loss=0.4524, train_accuracy=0.786, validation_loss=0.4526, validation_accuracy=0.786
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.455829 -> 0.452639.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 8).
+Epoch 8 timing: train=59.57s, validation=14.30s, total=73.89s (includes checkpoint saves); elapsed this invocation=517.16s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=8.
+Epoch 9/20: training started.
+Training finished: 52.05s, 257,484 decisions/s; validation started.
+Validation finished: 14.47s, 116,292 decisions/s
+Epoch 9/20: train_loss=0.4503, train_accuracy=0.788, validation_loss=0.4506, validation_accuracy=0.788
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.452639 -> 0.450574.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 9).
+Epoch 9 timing: train=52.05s, validation=14.47s, total=66.54s (includes checkpoint saves); elapsed this invocation=583.69s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=9.
+Epoch 10/20: training started.
+Training finished: 46.94s, 285,472 decisions/s; validation started.
+Validation finished: 14.83s, 113,477 decisions/s
+Epoch 10/20: train_loss=0.4486, train_accuracy=0.789, validation_loss=0.4496, validation_accuracy=0.788
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.450574 -> 0.449626.
+Epoch checkpoint: data/training/human-full-20261202-120412/epoch-0010.pt
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 10).
+Epoch 10 timing: train=46.94s, validation=14.83s, total=61.80s (includes checkpoint saves); elapsed this invocation=645.49s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=10.
+Epoch 11/20: training started.
+Training finished: 48.39s, 276,920 decisions/s; validation started.
+Validation finished: 14.35s, 117,268 decisions/s
+Epoch 11/20: train_loss=0.4471, train_accuracy=0.790, validation_loss=0.4485, validation_accuracy=0.789
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.449626 -> 0.448521.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 11).
+Epoch 11 timing: train=48.39s, validation=14.35s, total=62.79s (includes checkpoint saves); elapsed this invocation=708.28s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=11.
+Epoch 12/20: training started.
+Training finished: 47.89s, 279,804 decisions/s; validation started.
+Validation finished: 14.51s, 115,954 decisions/s
+Epoch 12/20: train_loss=0.4461, train_accuracy=0.790, validation_loss=0.4475, validation_accuracy=0.789
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.448521 -> 0.447518.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 12).
+Epoch 12 timing: train=47.89s, validation=14.51s, total=62.45s (includes checkpoint saves); elapsed this invocation=770.73s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=12.
+Epoch 13/20: training started.
+Training finished: 48.18s, 278,122 decisions/s; validation started.
+Validation finished: 14.12s, 119,165 decisions/s
+Epoch 13/20: train_loss=0.4452, train_accuracy=0.791, validation_loss=0.4465, validation_accuracy=0.790
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.447518 -> 0.446529.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 13).
+Epoch 13 timing: train=48.18s, validation=14.12s, total=62.33s (includes checkpoint saves); elapsed this invocation=833.06s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=13.
+Epoch 14/20: training started.
+Training finished: 47.00s, 285,097 decisions/s; validation started.
+Validation finished: 14.45s, 116,454 decisions/s
+Epoch 14/20: train_loss=0.4444, train_accuracy=0.791, validation_loss=0.4468, validation_accuracy=0.790
+Best checkpoint unchanged: epoch 13, validation_loss=0.446529.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 14).
+Epoch 14 timing: train=47.00s, validation=14.45s, total=61.48s (includes checkpoint saves); elapsed this invocation=894.55s.
+Early-stopping status: 1/5 epochs without validation improvement; best epoch=13.
+Epoch 15/20: training started.
+Training finished: 47.21s, 283,861 decisions/s; validation started.
+Validation finished: 14.71s, 114,348 decisions/s
+Epoch 15/20: train_loss=0.4435, train_accuracy=0.792, validation_loss=0.4456, validation_accuracy=0.791
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.446529 -> 0.445622.
+Epoch checkpoint: data/training/human-full-20261202-120412/epoch-0015.pt
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 15).
+Epoch 15 timing: train=47.21s, validation=14.71s, total=61.95s (includes checkpoint saves); elapsed this invocation=956.50s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=15.
+Epoch 16/20: training started.
+Training finished: 49.38s, 271,385 decisions/s; validation started.
+Validation finished: 14.73s, 114,179 decisions/s
+Epoch 16/20: train_loss=0.4428, train_accuracy=0.792, validation_loss=0.4452, validation_accuracy=0.791
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.445622 -> 0.445163.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 16).
+Epoch 16 timing: train=49.38s, validation=14.73s, total=64.14s (includes checkpoint saves); elapsed this invocation=1020.64s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=16.
+Epoch 17/20: training started.
+Training finished: 47.72s, 280,838 decisions/s; validation started.
+Validation finished: 14.71s, 114,401 decisions/s
+Epoch 17/20: train_loss=0.4421, train_accuracy=0.793, validation_loss=0.4449, validation_accuracy=0.791
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.445163 -> 0.444946.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 17).
+Epoch 17 timing: train=47.72s, validation=14.71s, total=62.47s (includes checkpoint saves); elapsed this invocation=1083.11s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=17.
+Epoch 18/20: training started.
+Training finished: 47.51s, 282,045 decisions/s; validation started.
+Validation finished: 14.86s, 113,174 decisions/s
+Epoch 18/20: train_loss=0.4413, train_accuracy=0.793, validation_loss=0.4448, validation_accuracy=0.791
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.444946 -> 0.444777.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 18).
+Epoch 18 timing: train=47.51s, validation=14.86s, total=62.41s (includes checkpoint saves); elapsed this invocation=1145.51s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=18.
+Epoch 19/20: training started.
+Training finished: 50.13s, 267,322 decisions/s; validation started.
+Validation finished: 15.14s, 111,116 decisions/s
+Epoch 19/20: train_loss=0.4405, train_accuracy=0.794, validation_loss=0.4442, validation_accuracy=0.792
+Best checkpoint saved: data/training/human-full-20261202-120412/best.pt; validation_loss 0.444777 -> 0.444175.
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 19).
+Epoch 19 timing: train=50.13s, validation=15.14s, total=65.32s (includes checkpoint saves); elapsed this invocation=1210.83s.
+Early-stopping status: 0/5 epochs without validation improvement; best epoch=19.
+Epoch 20/20: training started.
+Training finished: 46.69s, 287,039 decisions/s; validation started.
+Validation finished: 14.57s, 115,488 decisions/s
+Epoch 20/20: train_loss=0.4397, train_accuracy=0.794, validation_loss=0.4448, validation_accuracy=0.791
+Best checkpoint unchanged: epoch 19, validation_loss=0.444175.
+Epoch checkpoint: data/training/human-full-20261202-120412/epoch-0020.pt
+Recovery checkpoint saved: data/training/human-full-20261202-120412/last.pt (epoch 20).
+Epoch 20 timing: train=46.69s, validation=14.57s, total=61.30s (includes checkpoint saves); elapsed this invocation=1272.13s.
+Early-stopping status: 1/5 epochs without validation improvement; best epoch=19.
+Final test evaluation started using best epoch 19.
+Test finished: 14.87s, 112,444 decisions/s
+Best epoch: 19; test_loss=0.4442, test_accuracy=0.792
+Checkpoint: data/training/human-full-20261202-120412/best.pt
+Report: data/training/human-full-20261202-120412/report.json
+Run completed: elapsed this invocation=1287.01s.
