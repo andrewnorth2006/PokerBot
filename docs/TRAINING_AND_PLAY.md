@@ -76,8 +76,16 @@ raise the cap. Preparation is currently single-process; loading during training
 can use multiple workers.
 
 `--skip-invalid` records replay/eligibility failures. Malformed files, unsupported
-variants, and conflicting duplicate identities remain errors. Robot profiles
-require two players with both holdings recoverable; human profiles do not.
+variants, and conflicting duplicate identities remain errors by default. Add
+`--skip-file-errors` to exclude an entire source file on parsing, encoding, size,
+read, or duplicate-conflict errors and continue. A rejected file contributes no
+hands or shards, including those processed before its error. Earlier committed
+files are retained. Paths and reasons are printed and stored in the SQLite
+`skipped_files` table; the final report includes `skipped_file_count`.
+Storage failures, changed committed inputs, and interrupts still stop the build.
+On resume, failed files are retried; keep the same skip options.
+Robot profiles require two players with both holdings recoverable; human profiles
+do not.
 
 ## 2. Resume interrupted preparation
 
@@ -117,7 +125,33 @@ GPU does not guarantee faster training on small datasets. Compare CPU and GPU
 throughput on the pilot before committing to a long run. Do not infer full-corpus
 training time from raw archive size alone.
 
-The run writes:
+Each epoch prints training loss and training accuracy alongside validation loss
+and accuracy. Training accuracy counts the masked predictions made during the
+training pass, before each batch updates the weights; it does not require a
+second pass over the training split. Validation uses the weights at the end of
+the epoch. Both accuracies are fractions from 0 to 1 (for example, 0.750 is 75%).
+The epoch history in `report.json` and cached-run `last.pt` also saves
+`train_accuracy`. Older resumed epochs retain their original metrics; missing
+training accuracy is not reconstructed. To save console output as text, append
+`2>&1 | tee -a training.txt` to the training command (use `set -o pipefail` in
+Bash to preserve a training failure's exit status).
+
+The startup log records the source and output paths, cache/resume mode, encoder
+layout, GPU name, PyTorch version, and training options (including batch size,
+workers, threads, learning rate, hidden layers, seed, and patience). Split sizes
+are printed separately. Each completed training/validation phase reports wall
+time and decisions per second, including data loading. Epoch totals include
+checkpoint saves. Final test timing and elapsed time for the current invocation
+are also printed; resumed runs do not include time spent in earlier invocations.
+GPU phase boundaries synchronize before measuring elapsed time. Timing is console
+output only, so it does not change the reproducible metrics in saved history.
+
+Checkpoint messages identify new best models, unchanged best models, numbered
+snapshots, and recovery saves. Each epoch reports the early-stopping counter and
+best epoch. Resuming prints the last completed epoch and the next epoch to run.
+Phase timings are printed at phase completion, not as periodic progress updates.
+
+Output files:
 
 - `best.pt`: validation-selected model for inference and play.
 - `last.pt`: cached-run recovery state, saved after each complete epoch, including
@@ -253,6 +287,20 @@ For changes beyond the command-line options:
   poker actions; the model still does not learn bet sizes.
 
 ## Human datasets
+
+To cache the HandHQ corpus while skipping bad hands and failed source files:
+
+```bash
+mkdir -p data/cache/human
+set -o pipefail
+.venv/bin/python -u src/build_dataset.py zenodo/data/handhq \
+  --profile standard --max-players 10 --skip-invalid --skip-file-errors \
+  --output-dir data/cache/human \
+  2>&1 | tee -a data/cache/human/build.log
+```
+
+Run inside tmux to keep preprocessing running after disconnecting. If interrupted,
+repeat the command with `--resume`; the existing log is preserved by `tee -a`.
 
 ```bash
 .venv/bin/python src/build_dataset.py real_data/phh-dataset/data/human_hands \

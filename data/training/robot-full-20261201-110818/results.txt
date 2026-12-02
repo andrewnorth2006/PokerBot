@@ -1,0 +1,427 @@
+POKERBOT TRAINING RESULTS
+Run: robot-full-20261201-110818
+Source: report.json
+Converted from saved metrics; this is not the original console log.
+Phase timings and console warnings are not available in the saved report.
+
+SUMMARY
+Epochs completed: 20
+Best epoch (selected by validation loss): 20
+Validation loss: 0.592882
+Validation accuracy: 72.8215%
+Test loss: 0.590016
+Test accuracy: 73.2377%
+Checkpoint: /home/anorth/.hermes/sandboxes/docker/default/workspace/PokerBot/data/training/robot-full-20261201-110818/best.pt
+
+TRAINING SETTINGS
+dataset_profile: robot-headsup
+cache_manifest_sha256: 297e4611533958f44ea84b6f8efea68720289f713810eed8517ba3bc868ff24d
+num_workers: 8
+epochs: 20
+batch_size: 2048
+learning_rate: 0.0003
+save_every: 5
+hidden_dims: [512, 256, 128]
+seed: 42
+patience: 5
+device: cuda
+num_threads: 4
+split: {"algorithm": "sha256-group-v1", "group_by": "acpc-run", "seed": 42, "validation_fraction": 0.1, "test_fraction": 0.1}
+torch_version: 2.15.0+cu132
+
+DATASET
+source: /home/anorth/.hermes/sandboxes/docker/default/workspace/PokerBot/zenodo/robot-training-data
+profile: robot-headsup
+encoding_config: {"max_players": 2, "history_length": 20, "encoding_version": 2}
+feature_count: 444
+split: {"algorithm": "sha256-group-v1", "group_by": "acpc-run", "seed": 42, "validation_fraction": 0.1, "test_fraction": 0.1}
+source_file_count: 57180
+hands_without_examples: 0
+skipped_hand_count: 0
+deduplication: {"input_hands": 171540000, "unique_hands": 157255372, "duplicate_count": 14284628}
+diagnostics: index.sqlite
+missing_training_actions: []
+
+DATASET SPLITS
+Actions: f = fold; cc = check/call; cbr = bet/raise.
+train: 124,413,908 hands; 653,679,719 decisions
+  Action counts: f=95,781,554, cc=346,075,212, cbr=211,822,953
+validation: 17,508,370 hands; 92,278,827 decisions
+  Action counts: f=13,264,079, cc=49,801,796, cbr=29,212,952
+test: 15,333,094 hands; 80,169,555 decisions
+  Action counts: f=11,934,248, cc=41,905,359, cbr=26,329,948
+
+EPOCH HISTORY
+Epoch  Train loss  Train accuracy  Validation loss  Validation accuracy
+    1    0.630737        70.5460%         0.620593             71.3292%
+    2    0.602129        72.4261%         0.610367             71.9061%
+    3    0.597171        72.7220%         0.608214             72.0368%
+    4    0.595013        72.8500%         0.606283             72.1233%
+    5    0.593380        72.9404%         0.598264             72.5390%
+    6    0.592215        73.0093%         0.597664             72.5922%
+    7    0.591393        73.0542%         0.600904             72.3272%
+    8    0.590710        73.0917%         0.597625             72.5753%
+    9    0.590154        73.1217%         0.597692             72.6132%
+   10    0.589726        73.1444%         0.596312             72.6751%
+   11    0.589410        73.1606%         0.595533             72.6946%
+   12    0.589147        73.1768%         0.597176             72.5875%
+   13    0.588821        73.1952%         0.597358             72.6195%
+   14    0.588478        73.2133%         0.599484             72.5286%
+   15    0.588290        73.2267%         0.595891             72.6998%
+   16    0.588094        73.2388%         0.593414             72.8249%
+   17    0.587769        73.2531%         0.595256             72.7176%
+   18    0.587660        73.2642%         0.595848             72.7224%
+   19    0.587469        73.2729%         0.595206             72.8156%
+   20    0.587259        73.2863%         0.592882             72.8215%
+
+FINAL VALIDATION (BEST CHECKPOINT)
+Loss: 0.592882
+Accuracy: 72.8215%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.9048%    76.1038%    74.4699%      13,264,079
+cc           76.1340%    76.0948%    76.1144%      49,801,796
+cbr          67.0276%    65.7510%    66.3832%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,094,464     2,647,716       521,899
+cc             2,978,364    37,896,571     8,926,861
+cbr              773,262     9,231,879    19,207,811
+
+FINAL TEST (BEST CHECKPOINT)
+Loss: 0.590016
+Accuracy: 73.2377%
+Decisions: 80,169,555
+
+Action       Precision      Recall          F1         Support
+f            74.3251%    76.9503%    75.6149%      11,934,248
+cc           75.2497%    76.6192%    75.9283%      41,905,359
+cbr          69.2895%    66.1733%    67.6956%      26,329,948
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,183,439     2,323,283       427,526
+cc             2,502,956    32,107,540     7,294,863
+cbr              669,379     8,237,178    17,423,391
+
+EPOCH 1 VALIDATION DETAILS
+Loss: 0.620593
+Accuracy: 71.3292%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            68.3684%    77.9036%    72.8252%      13,264,079
+cc           74.8982%    74.6865%    74.7922%      49,801,796
+cbr          66.5121%    62.6207%    64.5077%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,333,194     2,444,020       486,865
+cc             3,882,979    37,195,220     8,723,597
+cbr              897,824    10,021,773    18,293,355
+
+EPOCH 2 VALIDATION DETAILS
+Loss: 0.610367
+Accuracy: 71.9061%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            71.4731%    75.6534%    73.5039%      13,264,079
+cc           76.1104%    73.7994%    74.9371%      49,801,796
+cbr          65.3302%    66.9770%    66.1434%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,034,730     2,706,796       522,553
+cc             3,187,562    36,753,411     9,860,823
+cbr              817,586     8,829,398    19,565,968
+
+EPOCH 3 VALIDATION DETAILS
+Loss: 0.608214
+Accuracy: 72.0368%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            71.6683%    75.9464%    73.7454%      13,264,079
+cc           73.9018%    78.7083%    76.2294%      49,801,796
+cbr          68.3141%    58.8881%    63.2518%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,073,592     2,651,120       539,367
+cc             3,163,824    39,198,166     7,439,806
+cbr              818,435    11,191,574    17,202,943
+
+EPOCH 4 VALIDATION DETAILS
+Loss: 0.606283
+Accuracy: 72.1233%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            75.0825%    68.6462%    71.7202%      13,264,079
+cc           74.5752%    77.0478%    75.7914%      49,801,796
+cbr          66.4770%    65.3069%    65.8868%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,105,281     3,609,808       548,990
+cc             2,358,903    38,371,212     9,071,681
+cbr              662,858     9,472,009    19,078,085
+
+EPOCH 5 VALIDATION DETAILS
+Loss: 0.598264
+Accuracy: 72.5390%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.0385%    76.7477%    74.3185%      13,264,079
+cc           75.1208%    77.3597%    76.2238%      49,801,796
+cbr          67.8728%    62.4097%    65.0267%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,179,874     2,575,930       508,275
+cc             3,153,689    38,526,524     8,121,583
+cbr              797,604    10,183,634    18,231,714
+
+EPOCH 6 VALIDATION DETAILS
+Loss: 0.597664
+Accuracy: 72.5922%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            73.3402%    74.4883%    73.9098%      13,264,079
+cc           74.8632%    77.8951%    76.3491%      49,801,796
+cbr          67.8582%    62.6908%    65.1723%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,880,182     2,881,579       502,318
+cc             2,836,403    38,793,173     8,172,220
+cbr              755,130    10,143,984    18,313,838
+
+EPOCH 7 VALIDATION DETAILS
+Loss: 0.600904
+Accuracy: 72.3272%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.5449%    75.7836%    74.1289%      13,264,079
+cc           76.8459%    73.5500%    75.1618%      49,801,796
+cbr          65.2261%    68.6732%    66.9053%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,051,992     2,679,411       532,676
+cc             3,009,930    36,629,199    10,162,667
+cbr              794,314     8,357,171    20,061,467
+
+EPOCH 8 VALIDATION DETAILS
+Loss: 0.597625
+Accuracy: 72.5753%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.5033%    76.2701%    74.3390%      13,264,079
+cc           76.3602%    75.0095%    75.6788%      49,801,796
+cbr          66.3125%    66.7479%    66.5295%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,116,526     2,626,071       521,482
+cc             3,061,467    37,356,085     9,384,244
+cbr              775,196     8,938,736    19,499,020
+
+EPOCH 9 VALIDATION DETAILS
+Loss: 0.597692
+Accuracy: 72.6132%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            73.2151%    74.5646%    73.8837%      13,264,079
+cc           74.5129%    78.8063%    76.5995%      49,801,796
+cbr          68.4679%    61.1692%    64.6131%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,890,310     2,841,852       531,917
+cc             2,857,215    39,246,966     7,697,615
+cbr              761,043    10,582,573    17,869,336
+
+EPOCH 10 VALIDATION DETAILS
+Loss: 0.596312
+Accuracy: 72.6751%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.7766%    75.8911%    74.3012%      13,264,079
+cc           75.7490%    76.3580%    76.0523%      49,801,796
+cbr          67.1618%    64.9363%    66.0303%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,066,250     2,703,329       494,500
+cc             2,993,508    38,027,652     8,780,636
+cbr              771,953     9,471,189    18,969,810
+
+EPOCH 11 VALIDATION DETAILS
+Loss: 0.595533
+Accuracy: 72.6946%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            73.0605%    75.3392%    74.1824%      13,264,079
+cc           74.7717%    78.4905%    76.5860%      49,801,796
+cbr          68.3791%    61.6131%    64.8200%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,993,057     2,745,019       526,003
+cc             2,914,773    39,089,664     7,797,359
+cbr              769,949    10,444,011    17,998,992
+
+EPOCH 12 VALIDATION DETAILS
+Loss: 0.597176
+Accuracy: 72.5875%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.3418%    76.5328%    74.3783%      13,264,079
+cc           76.4449%    74.9710%    75.7008%      49,801,796
+cbr          66.2975%    66.7327%    66.5144%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,151,365     2,540,105       572,609
+cc             3,127,349    37,336,916     9,337,531
+cbr              753,786     8,964,579    19,494,587
+
+EPOCH 13 VALIDATION DETAILS
+Loss: 0.597358
+Accuracy: 72.6195%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.5657%    76.2357%    74.3555%      13,264,079
+cc           76.7137%    74.6336%    75.6594%      49,801,796
+cbr          66.0083%    67.5437%    66.7672%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,111,969     2,580,994       571,116
+cc             3,043,058    37,168,898     9,589,840
+cbr              779,887     8,701,550    19,731,515
+
+EPOCH 14 VALIDATION DETAILS
+Loss: 0.599484
+Accuracy: 72.5286%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.5586%    75.1885%    73.8502%      13,264,079
+cc           75.9276%    75.8605%    75.8940%      49,801,796
+cbr          66.6370%    65.6406%    66.1350%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,973,065     2,679,867       611,147
+cc             3,032,433    37,779,900     8,989,463
+cbr              739,336     9,298,045    19,175,571
+
+EPOCH 15 VALIDATION DETAILS
+Loss: 0.595891
+Accuracy: 72.6998%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            74.4117%    72.6677%    73.5294%      13,264,079
+cc           75.3130%    77.2527%    76.2705%      49,801,796
+cbr          67.1876%    64.9527%    66.0513%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,638,707     3,083,930       541,442
+cc             2,603,401    38,473,218     8,725,177
+cbr              711,100     9,527,252    18,974,600
+
+EPOCH 16 VALIDATION DETAILS
+Loss: 0.593414
+Accuracy: 72.8249%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.1038%    77.5974%    74.7498%      13,264,079
+cc           75.1021%    78.1369%    76.5895%      49,801,796
+cbr          68.7126%    61.6021%    64.9634%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,292,584     2,471,831       499,664
+cc             3,193,745    38,913,581     7,694,470
+cbr              788,352    10,428,814    17,995,786
+
+EPOCH 17 VALIDATION DETAILS
+Loss: 0.595256
+Accuracy: 72.7176%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            73.8525%    74.3000%    74.0755%      13,264,079
+cc           75.9857%    76.1404%    76.0629%      49,801,796
+cbr          66.5781%    66.1639%    66.3704%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,855,205     2,824,300       584,574
+cc             2,764,338    37,919,264     9,118,194
+cbr              724,908     9,159,606    19,328,438
+
+EPOCH 18 VALIDATION DETAILS
+Loss: 0.595848
+Accuracy: 72.7224%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.9354%    75.8129%    74.3463%      13,264,079
+cc           75.6962%    76.7968%    76.2425%      49,801,796
+cbr          67.2446%    64.3732%    65.7776%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,055,883     2,645,417       562,779
+cc             2,958,143    38,246,191     8,597,462
+cbr              773,354     9,634,287    18,805,311
+
+EPOCH 19 VALIDATION DETAILS
+Loss: 0.595206
+Accuracy: 72.8156%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            73.8206%    74.5518%    74.1844%      13,264,079
+cc           75.5470%    77.1122%    76.3216%      49,801,796
+cbr          67.3856%    64.7025%    66.0168%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f              9,888,611     2,853,957       521,511
+cc             2,771,782    38,403,268     8,626,746
+cbr              735,061     9,576,375    18,901,516
+
+EPOCH 20 VALIDATION DETAILS
+Loss: 0.592882
+Accuracy: 72.8215%
+Decisions: 92,278,827
+
+Action       Precision      Recall          F1         Support
+f            72.9048%    76.1038%    74.4699%      13,264,079
+cc           76.1340%    76.0948%    76.1144%      49,801,796
+cbr          67.0276%    65.7510%    66.3832%      29,212,952
+
+Confusion matrix (rows = actual, columns = predicted)
+Actual                 f            cc           cbr
+f             10,094,464     2,647,716       521,899
+cc             2,978,364    37,896,571     8,926,861
+cbr              773,262     9,231,879    19,207,811

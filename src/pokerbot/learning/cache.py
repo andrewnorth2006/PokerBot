@@ -104,12 +104,14 @@ def write_shard(directory, split, examples, config):
 
 def build_cache(source, output_dir, *, config, dataset_profile='standard', split_by='hand',
                 seed=42, validation_fraction=.1, test_fraction=.1, shard_size=4096,
-                max_file_mib=64, max_files=None, skip_invalid=False, resume=False, num_threads=4):
+                max_file_mib=64, max_files=None, skip_invalid=False, skip_file_errors=False,
+                resume=False, num_threads=4):
     """Process bounded source files; commit deduplication and shards per file.
 
     max_file_mib bounds the raw TOML file size, not total Python memory. A file is
     parsed with tomllib as a whole to preserve full TOML syntax. Select a subset
-    of source files first; mixed fixed-limit inputs remain hard errors.
+    of source files first. skip_file_errors excludes failed source files in full
+    and records their reasons; storage errors and interrupts still stop the build.
     """
     validate_split_fractions(validation_fraction, test_fraction)
     if dataset_profile not in DATASET_PROFILES or split_by not in ('hand', 'file', 'acpc-run'):
@@ -130,6 +132,9 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
                'validation_fraction': validation_fraction, 'test_fraction': test_fraction,
                'shard_size': shard_size, 'max_file_mib': max_file_mib, 'max_files': max_files,
                'skip_invalid': skip_invalid}
+    # Preserve compatibility with existing strict-mode caches.
+    if skip_file_errors:
+        options['skip_file_errors'] = True
     with build_lock(output_dir):
         if (output_dir / 'manifest.json').exists():
             raise ValueError('Cache is already complete; use it for training or choose a new directory')
@@ -148,6 +153,7 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
                     split TEXT, status TEXT, reason TEXT, n0 INTEGER, n1 INTEGER, n2 INTEGER);
                 CREATE TABLE IF NOT EXISTS duplicates (key TEXT, source TEXT, record TEXT);
                 CREATE TABLE IF NOT EXISTS shards (name TEXT PRIMARY KEY, split TEXT, count INTEGER);
+                CREATE TABLE IF NOT EXISTS skipped_files (path TEXT PRIMARY KEY, reason TEXT NOT NULL);
             ''')
             if existing:
                 saved = db.execute('SELECT value FROM settings').fetchone()
@@ -162,26 +168,38 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
                     path.unlink()
             for path in output_dir.glob('*.tmp'):
                 path.unlink()
+            def record_file_failure(path, exc):
+                reason = f'{type(exc).__name__}: {exc}'
+                with db:
+                    db.execute('INSERT OR REPLACE INTO skipped_files VALUES (?, ?)', (str(path), reason))
+                print(f'Skipped source {file_count}: {path}: {reason}', flush=True)
+
             file_count = 0
             for path in source_files(source):
                 if max_files is not None and file_count >= max_files:
                     break
                 file_count += 1
-                with path.open('rb') as stream:
-                    raw = stream.read(max_file_mib * 1024 * 1024 + 1)
-                if len(raw) > max_file_mib * 1024 * 1024:
-                    raise ValueError(f'{path}: exceeds --max-file-mib={max_file_mib}; split the input or raise the limit')
-                digest = hashlib.sha256(raw).hexdigest()
                 previous = db.execute('SELECT digest FROM files WHERE path=?', (str(path),)).fetchone()
+                try:
+                    with path.open('rb') as stream:
+                        raw = stream.read(max_file_mib * 1024 * 1024 + 1)
+                    if len(raw) > max_file_mib * 1024 * 1024:
+                        raise ValueError(f'{path}: exceeds --max-file-mib={max_file_mib}; split the input or raise the limit')
+                except (ValueError, OSError) as exc:
+                    if not skip_file_errors or previous:
+                        raise
+                    record_file_failure(path, exc)
+                    continue
+                digest = hashlib.sha256(raw).hexdigest()
                 if previous:
                     if previous[0] != digest:
                         raise ValueError(f'Previously processed source changed: {path}')
                     continue
-                hands = parse_hands(raw.decode('utf-8-sig'), path)
-                del raw
                 buffers = {split: [] for split in SPLITS}
                 written = []
                 try:
+                    hands = parse_hands(raw.decode('utf-8-sig'), path)
+                    del raw
                     with db:
                         for hand in hands:
                             key, fingerprint = hand_identity(hand)
@@ -221,19 +239,26 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
                                 written.append(name)
                                 db.execute('INSERT INTO shards VALUES (?, ?, ?)', (name, split, len(buffer)))
                         db.execute('INSERT INTO files VALUES (?, ?)', (str(path), digest))
-                except BaseException:
+                        db.execute('DELETE FROM skipped_files WHERE path=?', (str(path),))
+                except BaseException as exc:
                     for name in written:
                         (output_dir / name).unlink(missing_ok=True)
+                    if skip_file_errors and isinstance(exc, ValueError):
+                        record_file_failure(path, exc)
+                        continue
                     raise
                 print(f'Prepared source {file_count}: {path.name} ({len(hands)} records)', flush=True)
             processed = db.execute('SELECT COUNT(*) FROM files').fetchone()[0]
-            if processed != file_count:
+            skipped = db.execute('SELECT COUNT(*) FROM skipped_files').fetchone()[0]
+            if processed + skipped != file_count:
                 raise ValueError('Previously processed source files are missing; restore them before resuming')
             report = {'source': str(source), 'profile': dataset_profile,
                       'encoding_config': config.to_dict(), 'feature_count': config.feature_count,
                       'split': {'algorithm': 'sha256-group-v1', 'group_by': split_by, 'seed': seed,
                                 'validation_fraction': validation_fraction, 'test_fraction': test_fraction},
                       'source_file_count': processed, 'splits': {}}
+            if skip_file_errors:
+                report['skipped_file_count'] = skipped
             statuses = dict(db.execute('SELECT status, COUNT(*) FROM hands GROUP BY status'))
             unique = sum(statuses.values())
             duplicates = db.execute('SELECT COUNT(*) FROM duplicates').fetchone()[0]
@@ -347,6 +372,8 @@ def main(argv=None):
     parser.add_argument('--max-files', type=int, help='Prepare only the first N files in deterministic traversal order')
     parser.add_argument('--num-threads', type=int, default=4)
     parser.add_argument('--skip-invalid', action='store_true')
+    parser.add_argument('--skip-file-errors', action='store_true',
+                        help='Skip unreadable/oversized/invalid source files and duplicate conflicts; log reasons in index.sqlite')
     parser.add_argument('--resume', action='store_true')
     args = parser.parse_args(argv)
     try:
@@ -357,6 +384,7 @@ def main(argv=None):
                                seed=args.seed, validation_fraction=args.validation_fraction,
                                test_fraction=args.test_fraction, shard_size=args.shard_size,
                                max_file_mib=args.max_file_mib, max_files=args.max_files, skip_invalid=args.skip_invalid,
+                               skip_file_errors=args.skip_file_errors,
                                resume=args.resume, num_threads=args.num_threads)
         print(json.dumps(manifest['dataset'], indent=2))
     except (ValueError, OSError) as exc:
