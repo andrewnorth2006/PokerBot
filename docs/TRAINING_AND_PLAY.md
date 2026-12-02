@@ -76,8 +76,16 @@ raise the cap. Preparation is currently single-process; loading during training
 can use multiple workers.
 
 `--skip-invalid` records replay/eligibility failures. Malformed files, unsupported
-variants, and conflicting duplicate identities remain errors. Robot profiles
-require two players with both holdings recoverable; human profiles do not.
+variants, and conflicting duplicate identities remain errors by default. Add
+`--skip-file-errors` to exclude an entire source file on parsing, encoding, size,
+read, or duplicate-conflict errors and continue. A rejected file contributes no
+hands or shards, including those processed before its error. Earlier committed
+files are retained. Paths and reasons are printed and stored in the SQLite
+`skipped_files` table; the final report includes `skipped_file_count`.
+Storage failures, changed committed inputs, and interrupts still stop the build.
+On resume, failed files are retried; keep the same skip options.
+Robot profiles require two players with both holdings recoverable; human profiles
+do not.
 
 ## 2. Resume interrupted preparation
 
@@ -279,6 +287,20 @@ For changes beyond the command-line options:
   poker actions; the model still does not learn bet sizes.
 
 ## Human datasets
+
+To cache the HandHQ corpus while skipping bad hands and failed source files:
+
+```bash
+mkdir -p data/cache/human
+set -o pipefail
+.venv/bin/python -u src/build_dataset.py zenodo/data/handhq \
+  --profile standard --max-players 10 --skip-invalid --skip-file-errors \
+  --output-dir data/cache/human \
+  2>&1 | tee -a data/cache/human/build.log
+```
+
+Run inside tmux to keep preprocessing running after disconnecting. If interrupted,
+repeat the command with `--resume`; the existing log is preserved by `tee -a`.
 
 ```bash
 .venv/bin/python src/build_dataset.py real_data/phh-dataset/data/human_hands \

@@ -112,6 +112,106 @@ class CacheTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'source changed'):
                 prepared(source, cache, resume=True)
 
+    def test_skip_file_errors_records_bad_sources_and_continues(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output:
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            (source / 'a.phh').write_text('bad TOML')
+            (source / 'b.phh').write_bytes(b'\xff')
+            (source / 'c.phh').write_text(robot_record(100).replace('"NT"', '"FT"'))
+            (source / 'd.phh').write_bytes(b' ' * (1024 * 1024 + 1))
+            write_robots(source / 'z.phhs')
+            cache = root / 'cache'
+            manifest = prepared(source, cache, skip_file_errors=True, max_file_mib=1)
+            self.assertEqual(manifest['dataset']['source_file_count'], 1)
+            self.assertEqual(manifest['dataset']['skipped_file_count'], 4)
+            self.assertEqual(manifest['dataset']['deduplication']['unique_hands'], 60)
+            self.assertEqual(read_cache(cache), manifest)
+            with sqlite3.connect(cache / 'index.sqlite') as db:
+                reasons = dict(db.execute('SELECT path, reason FROM skipped_files'))
+            self.assertIn('invalid PHH/PHHS TOML', reasons[str(source / 'a.phh')])
+            self.assertIn('UnicodeDecodeError', reasons[str(source / 'b.phh')])
+            self.assertIn('Only no-limit', reasons[str(source / 'c.phh')])
+            self.assertIn('exceeds --max-file-mib', reasons[str(source / 'd.phh')])
+            self.assertEqual(output.getvalue().count('Skipped source'), 4)
+
+    def test_skip_conflicting_file_rolls_back_hands_duplicates_and_shards(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            write_robots(source / 'a.phhs')
+            records = [robot_record(i) for i in range(60, 80)]
+            records += [robot_record(1), robot_record(0, ['d dh p1 AdTd', 'd dh p2 7c2d', 'p2 f'])]
+            (source / 'b.phhs').write_text('\n'.join(f'[{i}]\n{record}' for i, record in enumerate(records)))
+            write_robots(source / 'z.phhs', extras=[robot_record(100)])
+            cache = root / 'cache'
+            manifest = prepared(source, cache, skip_file_errors=True)
+            self.assertEqual(manifest['dataset']['deduplication']['unique_hands'], 61)
+            self.assertEqual(manifest['dataset']['deduplication']['duplicate_count'], 60)
+            self.assertEqual(manifest['dataset']['skipped_file_count'], 1)
+            self.assertEqual({p.name for p in cache.glob('*.pt.gz')},
+                             {s['file'] for s in manifest['shards']})
+            with sqlite3.connect(cache / 'index.sqlite') as db:
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM hands WHERE source=?',
+                                            (str(source / 'b.phhs'),)).fetchone()[0], 0)
+                self.assertIn('Conflicting copies', db.execute('SELECT reason FROM skipped_files').fetchone()[0])
+
+    def test_resume_retries_failed_files_and_still_rejects_changed_committed_sources(self):
+        from pokerbot.learning.cache import source_files
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            write_robots(source / 'a.phhs')
+            bad = source / 'b.phh'
+            bad.write_text('bad TOML')
+            cache = root / 'cache'
+
+            def interrupted(path):
+                yield from source_files(path)
+                raise KeyboardInterrupt()
+
+            with patch('pokerbot.learning.cache.source_files', interrupted):
+                with self.assertRaises(KeyboardInterrupt):
+                    prepared(source, cache, skip_file_errors=True)
+            committed = set(cache.glob('*.pt.gz'))
+            self.assertFalse((cache / 'manifest.json').exists())
+            bad.write_text(robot_record(100))
+            original = (source / 'a.phhs').read_text()
+            (source / 'a.phhs').write_text(original + '\n# changed')
+            with self.assertRaisesRegex(ValueError, 'source changed'):
+                prepared(source, cache, skip_file_errors=True, resume=True)
+            (source / 'a.phhs').write_text(original)
+            manifest = prepared(source, cache, skip_file_errors=True, resume=True)
+            self.assertEqual(manifest['dataset']['skipped_file_count'], 0)
+            self.assertEqual(manifest['dataset']['deduplication']['unique_hands'], 61)
+            self.assertTrue(committed.issubset(set(cache.glob('*.pt.gz'))))
+
+    def test_skip_source_read_errors_but_not_cache_write_errors(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            root = Path(directory)
+            source = root / 'raw'
+            source.mkdir()
+            unreadable = source / 'a.phh'
+            unreadable.write_text(robot_record(100))
+            write_robots(source / 'z.phhs')
+            original_open = Path.open
+
+            def fail_source_read(path, *args, **kwargs):
+                if path == unreadable:
+                    raise PermissionError('source unreadable')
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(Path, 'open', fail_source_read):
+                manifest = prepared(source, root / 'cache', skip_file_errors=True)
+            self.assertEqual(manifest['dataset']['skipped_file_count'], 1)
+            with patch('pokerbot.learning.cache.write_shard', side_effect=OSError('disk full')):
+                with self.assertRaisesRegex(OSError, 'disk full'):
+                    prepared(source, root / 'failed', skip_file_errors=True)
+            self.assertFalse((root / 'failed/manifest.json').exists())
+
     def test_interrupted_training_resumes_identically_to_uninterrupted_cpu_run(self):
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as output:
             root = Path(directory)
