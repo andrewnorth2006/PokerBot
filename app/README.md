@@ -27,9 +27,10 @@ A Streamlit app on top of `src/pokerbot` (CPU only).
   showdown reveal, and the pot pushed to the winner (see [The 3D table](#the-3d-table)). The game is the repo's `HeadsUpGame` (PokerKit rules and payouts)
   with `policy_action` sampling and the fixed `raise_size` rule, the same as `src/play.py`. The
   bot's cards are never sent to the browser before showdown. This tab needs a model. Any
-  checkpoint works, since every encoding config has at least two seats. A heads-up model plays
-  exactly the setup it was trained on; a 10-seat model playing heads-up is outside what it was
-  mostly trained on, and the app says so.
+  compatible checkpoint works, since supported encoding configs have at least two seats.
+  A heads-up model matches the player count, but stack depth and opponents can still differ
+  from training. A 10-seat model can encode heads-up play; that alone does not establish
+  good heads-up strategy, and the app flags the larger seat capacity.
 
 | File | Role |
 | --- | --- |
@@ -45,8 +46,8 @@ A Streamlit app on top of `src/pokerbot` (CPU only).
 From the repository root, in the project's Python environment (3.12 tested):
 
 ```bash
-pip install -r requirements-app.txt
-PYTHONPATH=src streamlit run app/streamlit_app.py
+.venv/bin/python -m pip install -r requirements-app.txt
+PYTHONPATH=src .venv/bin/python -m streamlit run app/streamlit_app.py
 ```
 
 Run it from the repo root so Streamlit picks up `.streamlit/config.toml` (the theme). The app
@@ -54,7 +55,9 @@ adds `src` to the import path itself, so `PYTHONPATH=src` is optional.
 
 ## Choosing a model
 
-No checkpoint is committed on this branch. Either:
+The full robot checkpoint and earlier robot pilot checkpoint are committed on
+`main`. The app does not load either automatically. Choose a model by one of
+these methods:
 
 - set `POKERBOT_CHECKPOINT=/path/to/best.pt` before starting the app (prefills the sidebar path),
 - type a path in the sidebar, or
@@ -71,24 +74,27 @@ when it does not). If the checkpoint is missing, unreadable, or its weights do n
 encoding config, the sidebar says why and the app keeps running without a model (default
 10-seat explorer, no probabilities, play off).
 
-### The robot heads-up pilot checkpoint
+### Completed robot and human models
 
-Andrew's pilot run (`robot-headsup` profile, `max_players=2`, `history_length=20`, encoding v2,
-444 features) is `data/training/robot-pilot/best.pt` on the `andrew` branch. It is not part of
-this branch. To try it without merging that branch, copy just the file into your working tree
-(it stays untracked; do not commit it here):
+The full robot checkpoint is
+`data/training/robot-full-20261201-110818/best.pt`: heads-up, 444 features,
+encoding v2, selected epoch 20. From the repository root:
 
 ```bash
-git fetch origin andrew
-git checkout origin/andrew -- data/training/robot-pilot/best.pt
-git restore --staged data/training/robot-pilot/best.pt   # keep it out of your next commit
-POKERBOT_CHECKPOINT=data/training/robot-pilot/best.pt PYTHONPATH=src streamlit run app/streamlit_app.py
+POKERBOT_CHECKPOINT=data/training/robot-full-20261201-110818/best.pt \
+  PYTHONPATH=src .venv/bin/python -m streamlit run app/streamlit_app.py
 ```
 
-Or write it anywhere outside the repo with
-`git show origin/andrew:data/training/robot-pilot/best.pt > /tmp/best.pt`. Once that branch is
-merged the file is in the tree and only the last command is needed. Because the model is
-heads-up, the app runs the decision explorer and the play table in 2-player mode.
+The earlier pilot remains at `data/training/robot-pilot/best.pt`. No branch
+checkout is required. Both models set the explorer to two players.
+
+The full human run's local checkpoint is
+`data/training/human-full-20261202-120412/best.pt` (ten-seat capacity, 644 features,
+selected epoch 19). Its report and plots are tracked, but its checkpoints are
+currently local; a fresh clone does not contain those weights. Set
+`POKERBOT_CHECKPOINT` to your copy or upload it. The human run has no fold examples
+in any split, so its reported accuracy does not evaluate folding. See
+[completed run results](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations).
 
 ### Toy demo model (seconds on CPU)
 
@@ -96,8 +102,8 @@ To try the app without the datasets, train a toy model on the synthetic hands us
 unit tests (`tests/test_training.py`, `tests/test_training_robot.py`):
 
 ```bash
-PYTHONPATH=src python app/train_demo_model.py ~/.cache/pokerbot-demo
-POKERBOT_CHECKPOINT=~/.cache/pokerbot-demo/best.pt PYTHONPATH=src streamlit run app/streamlit_app.py
+PYTHONPATH=src .venv/bin/python app/train_demo_model.py ~/.cache/pokerbot-demo
+POKERBOT_CHECKPOINT=~/.cache/pokerbot-demo/best.pt PYTHONPATH=src .venv/bin/python -m streamlit run app/streamlit_app.py
 ```
 
 Pick an output directory outside the repo (the script refuses to overwrite an existing
@@ -173,7 +179,7 @@ them.
 ## Tests
 
 ```bash
-python -m pytest tests/test_app_core.py tests/test_web_app_smoke.py
+PYTHONPATH=src:tests .venv/bin/python -m unittest test_app_core test_web_app_smoke
 ```
 
 `test_app_core.py` covers the pure logic: encoding layout, inputs, model probabilities, the
@@ -184,7 +190,9 @@ one. The checkpoints in these tests are tiny untrained ones written with `save_c
 check a real checkpoint, point `POKERBOT_CHECKPOINT` at it; those tests are skipped otherwise:
 
 ```bash
-POKERBOT_CHECKPOINT=data/training/robot-pilot/best.pt python -m pytest tests/test_app_core.py tests/test_web_app_smoke.py
-``` The 3D component is JavaScript; it was checked by
+POKERBOT_CHECKPOINT=data/training/robot-full-20261201-110818/best.pt PYTHONPATH=src:tests .venv/bin/python -m unittest test_app_core test_web_app_smoke
+```
+
+The 3D component is JavaScript; it was previously checked by
 driving the running app in headless Chrome with SwiftShader WebGL (full hands, rest heights of
 chips and cards, console errors), with reduced motion, and with WebGL disabled.

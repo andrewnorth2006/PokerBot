@@ -3,7 +3,10 @@
 
 The October project brief below is retained for context. Its CFR/self-play plan
 and instructions against observed-action labels no longer describe the current
-training objective.
+training objective. For the implemented pipeline and completed runs, use the
+[current implementation guide](../DEEP_LEARNING_IMPLEMENTATION.md) and
+[training/play workflow](TRAINING_AND_PLAY.md). The proposal below is preserved
+as historical context, not a current requirements document.
 
 
 # Poker Strategy Model

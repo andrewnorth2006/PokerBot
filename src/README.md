@@ -80,8 +80,8 @@ package automatically. For Python imports, preprocessing, or module commands,
 set `PYTHONPATH=src`. For example, the optional card export utility is now
 `PYTHONPATH=src .venv/bin/python -m pokerbot.data.cards --help`.
 
-Use Python 3.11+ and put `src` on the Python import path. The project's `.venv`
-currently provides Python 3.12.3; preprocessing needs no third-party packages.
+Use Python 3.11+ and put `src` on the Python import path. Python 3.12 has been
+used for the completed runs; preprocessing needs no third-party packages.
 Use `.venv/bin/python` for project commands and tests. The following is an
 example for future use; it processes data only when executed:
 
@@ -108,8 +108,9 @@ for hand in iter_hands(source, report=report):
 Deduplication is enabled by default. It parses files and retains unique parsed
 hands in memory until the full input has been checked, then emits them in order
 of first occurrence. This catches conflicting copies before any examples can
-be generated. Large corpora may eventually need a disk-backed deduplication
-index. Encoded vectors are still produced one hand at a time.
+be generated. Large corpora should instead use `build_dataset.py`, which already
+provides disk-backed deduplication in SQLite and compressed tensor shards. In
+the raw pipeline, encoded vectors are still produced one hand at a time.
 An explicitly supplied existing JSONL file is supported for compatibility;
 there is no requirement to create one. Folder discovery selects raw files only.
 
@@ -196,7 +197,9 @@ players must reveal cards: one remains sufficient.
 `EncodingConfig` is immutable and validates table capacity, history length,
 and supported encoding version. `DEFAULT_ENCODING_CONFIG` derives its defaults
 from the existing encoder: six seats, 20 actions, version 2. The CLI uses these
-same defaults. `config.feature_count` gives the expected MLP input size.
+same defaults in `main.py`; raw human training defaults to ten seats, and robot
+training fixes two. Cached training restores its saved layout.
+`config.feature_count` gives the expected MLP input size.
 
 `encode_states(states, config=config)` stamps and checks each result. Existing
 `max_players`/`history_length` keyword calls remain supported, but cannot be
@@ -253,14 +256,14 @@ and 20 historical actions (644 features), while the preprocessing CLI and
 accepts an explicit `EncodingConfig`; the saved model always uses its own
 configuration at inference.
 
-The network is an MLP with hidden layers of 256 and 128 ReLU units and three
+The default network is an MLP with hidden layers of 256 and 128 ReLU units and three
 output logits in `ACTION_ORDER`: `f`, `cc`, `cbr`. It learns each observed next
 action from its pre-action state, including earlier decisions by players whose
 own cards are recovered from later reveals. There is no future-street target,
 bet-size output, or size loss. `target.amount` is unused by training. Real chip
 amounts in the public history, pot, stacks, and contributions remain inputs.
 
-The workflow:
+The raw-input workflow (cached-mode differences follow below):
 
 1. Deduplicate the complete source corpus, then assign each source hand by a
    SHA-256 hash of its `source_hand_key` and seed. Defaults are approximately
@@ -280,7 +283,8 @@ The workflow:
    epochs without improvement by default, or at the epoch limit. Reload the
    best checkpoint and evaluate it on test once.
 5. Write `report.json` containing source identities for each split, class counts,
-   skipped-hand reasons, training options/history, the selected epoch, validation
+   skipped-hand reasons, training options/history (including `train_loss` and
+   `train_accuracy` per epoch), the selected epoch, validation
    and test loss/accuracy, per-action precision/recall/F1/support, and confusion
    matrices. Confusion rows are actual actions; columns are predicted actions,
    both ordered `f`, `cc`, `cbr`. Undefined precision/recall/F1 are reported as zero.
@@ -292,7 +296,8 @@ The workflow:
 action ordering, selected epoch/validation metrics, and training options. It is
 an inference checkpoint; it does not contain optimizer state for resuming a run.
 The report and model are written only inside the chosen output directory.
-Existing `best.pt` or `report.json` files are protected against overwriting.
+A new run refuses existing `best.pt`, `last.pt`, `report.json`, or `epoch-*.pt`
+files in its output directory. Cached recovery uses `--resume` and `last.pt`.
 
 Useful options include `--epochs`, `--batch-size`, `--learning-rate`,
 `--hidden-dims 256 128`, `--seed`, `--validation-fraction`, `--test-fraction`,
@@ -325,9 +330,19 @@ undefined softmax. Training never includes these non-decisions as a fourth class
 
 Raw-input training holds examples and tensors in memory. For large corpora,
 `build_dataset.py` creates compressed shards and a completed manifest; pass its
-directory to either trainer with `--cache`. The encoder configuration is restored
-from that cache. Cached runs can recover interrupted training with `--resume`
-and identical options, using the last completed epoch in `last.pt`.
+directory to either trainer with `--cache`. The encoder configuration and split
+membership are restored from that cache. Robot caches default to ACPC year/run
+groups; human caches default to source-hand splits. Large hand identities and
+rejection diagnostics remain in `index.sqlite`, not the compact training report.
+Cache preparation can use `--skip-file-errors` to roll back and exclude an entire
+failed source file, including duplicate conflicts; raw loading remains strict.
+Cached runs can recover interrupted training with `--resume` and identical
+options, using the last completed epoch in `last.pt`. Completed runs cannot resume.
+`--num-workers` controls cache-loading workers, and `--save-every N` saves optional
+inference snapshots every N completed epochs. Training accuracy uses predictions
+before each batch update; validation uses the final weights for that epoch.
+Console output includes phase durations, throughput, and checkpoint status;
+these timings are not stored in `report.json`.
 There is no learned feature scaler; normalization by big blinds is unchanged.
 `play.py` combines the action model with a fixed legal sizing rule.
 
@@ -335,7 +350,7 @@ Run the full test suite (training tests require PyTorch; game tests also require
 the dependencies in `requirements-play.txt`):
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 ```
 
 ## Robot heads-up training
@@ -386,6 +401,20 @@ defaults to `acpc-run` grouping by year and run number for recognized filenames,
 with whole-file fallback. This keeps recognized seat permutations and matches
 within a group, but is not a guarantee of deal independence for other archive
 conventions or generalization to unseen bots.
+
+## Completed full runs
+
+The robot run uses 444 inputs and selects epoch 20; the human HandHQ run uses
+644 inputs and selects epoch 19. Both completed 20 CUDA epochs with hidden widths
+`512 256 128`, batch size 2,048, and learning rate 0.0003. Their reports include
+all epoch metrics, test confusion matrices, per-action scores, and data coverage.
+See [full results](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations)
+for the numbers and [saved artifacts](../docs/TRAINING_AND_PLAY.md#saved-results-and-charts)
+for results text and chart generation. These settings do not change CLI defaults.
+
+The completed human run has zero fold labels in all splits, just like the earlier
+human sample. Undefined zero scores in its JSON are not measured fold accuracy;
+the charts mark unsupported fold metrics as not evaluated.
 
 ## Current limits
 

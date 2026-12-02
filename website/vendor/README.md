@@ -33,7 +33,10 @@ Copied byte for byte from `package/examples/jsm/` of the same tarball (the path 
 
 The addons import the bare specifier `three`. `index.html` (the only page that uses them) maps it with an import map to `./vendor/three/three.module.min.js`, the same URL `hero.js` imports, so the page loads a single copy of three.js. `hero.js` loads the addons with dynamic `import()`; if they fail to load, the scene still renders, without bloom and image-based lighting.
 
-0.185.1 is the newest release that still ships prebuilt `*.min.js` module files; 0.186 and later publish only unminified builds.
+This site is pinned to 0.185.1 and uses its prebuilt `*.min.js` modules. These
+instructions describe the checked-in package, not a recommendation of the latest
+release. If a replacement package omits those filenames, update the import map
+and module references along with the vendored files.
 
 ### Updating
 
@@ -46,4 +49,4 @@ cd package/examples/jsm && for f in postprocessing/{EffectComposer,RenderPass,Un
   cp "$f" "<repo>/website/vendor/three/addons/$f"; done
 ```
 
-Then check that `three.module.min.js` still imports only `./three.core.min.js`, that the addons import only `three` and each other, update this file, and re-run the site checks described in `website/README.md`.
+Then check that `three.module.min.js` still imports only `./three.core.min.js`, that the addons import only `three` and each other, update this file, and re-run the site checks described in [the website guide](../README.md).

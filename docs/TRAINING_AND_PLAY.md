@@ -21,7 +21,8 @@ before planning the full build. SQLite indexes and provenance also consume disk.
 DGX Spark uses ARM and shared CPU/GPU memory, so system RAM and the GPU's reported
 memory are not separate budgets. Keep room for the OS, preprocessing, loading,
 and CUDA allocations. See [NVIDIA's platform overview](https://docs.nvidia.com/dgx/dgx-spark-porting-guide/latest/overview.html).
-The current environment has CUDA-enabled PyTorch and a GB10 GPU. Keep a working
+The completed full runs used CUDA-enabled PyTorch; the original training host
+reported a GB10 GPU. Check the machine where you run these commands. Keep a working
 ARM/CUDA PyTorch installation rather than replacing it with an x86 wheel.
 
 ## 1. Prepare a bounded robot dataset
@@ -53,8 +54,9 @@ Preparation:
   each. Small remaining buffers flush at source-file boundaries.
 - Records rejected hands, duplicate copies, and hand/split membership in SQLite;
   the compact manifest contains counts rather than every hand's metadata.
-- Publishes `manifest.json` only after every selected source has passed. A late
-  duplicate conflict cannot leave a partial cache that training will accept.
+- Publishes `manifest.json` only after all selected sources are processed or
+  explicitly skipped and every split has eligible decisions. A late failure
+  cannot leave an incomplete cache that training will accept.
 
 Robot caches default to `--split-by acpc-run`: filenames matching
 `YYYY-....run-N....` are grouped by year and run number, across bot names and
@@ -82,7 +84,7 @@ read, or duplicate-conflict errors and continue. A rejected file contributes no
 hands or shards, including those processed before its error. Earlier committed
 files are retained. Paths and reasons are printed and stored in the SQLite
 `skipped_files` table; the final report includes `skipped_file_count`.
-Storage failures, changed committed inputs, and interrupts still stop the build.
+Cache storage failures, changed committed inputs, and interrupts still stop the build.
 On resume, failed files are retried; keep the same skip options.
 Robot profiles require two players with both holdings recoverable; human profiles
 do not.
@@ -265,6 +267,8 @@ feature layout, selected data, and train/validation/test membership:
 | `--validation-fraction`, `--test-fraction` | `0.1` each | Fractions assigned to validation and test, approximately by the chosen grouping. |
 | `--seed` | `42` | Seed used to assign dataset splits during preparation. |
 | `--shard-size` | `4096` | Maximum decisions per compressed shard; affects loading and memory use. |
+| `--skip-invalid` | Off | Exclude whole hands that fail eligibility/replay/encoding; retain their rejection reasons. |
+| `--skip-file-errors` | Off | Exclude entire failed source files, including malformed input or duplicate conflicts; record reasons in SQLite. |
 
 Use a new cache output directory when changing these options or the source data.
 Cached training restores the encoder configuration automatically; passing a
@@ -313,9 +317,72 @@ repeat the command with `--resume`; the existing log is preserved by `tee -a`.
 ```
 
 The standard profile defaults to hand-level splits and ten seats. Larger human
-corpora can use the same cache path, subject to parser support. A larger dataset
-of showdown-only holdings still does not supply known-card folds; caching does
+corpora use the same workflow with a new cache directory, subject to parser
+support. A larger dataset of showdown-only holdings still does not supply
+known-card folds; caching does
 not fix selection bias.
+
+### Full human training with a saved console log
+
+After `data/cache/human/manifest.json` exists, this matches the completed full
+human run's settings. It creates a new output directory and saves stdout and
+stderr while displaying them in the terminal:
+
+```bash
+set -o pipefail
+run_dir="data/training/human-full-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$run_dir"
+.venv/bin/python -u src/train_human.py data/cache/human --cache \
+  --output-dir "$run_dir" --epochs 20 --batch-size 2048 \
+  --learning-rate 0.0003 --hidden-dims 512 256 128 \
+  --num-workers 8 --num-threads 4 --save-every 5 \
+  --patience 5 --seed 42 --device cuda \
+  2>&1 | tee "$run_dir/training.txt"
+```
+
+For recovery, set `run_dir` to the interrupted run's original directory, keep
+its settings, add `--resume`, and use `tee -a` to append. Do not generate a fresh
+timestamp for a resume. For robot training, use `src/train_robot.py`, the completed
+robot cache path, and a separate robot output directory with the same settings.
+
+### Saved results and charts
+
+The completed runs are `robot-full-20261201-110818` and
+`human-full-20261202-120412` under `data/training/`. Both completed 20 epochs;
+validation loss selected epochs 20 and 19 respectively. See
+[full-run metrics and caveats](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations).
+The human cache still has no fold examples in any split.
+
+`report.json` is the metrics source. `training.txt` is the captured console log
+when the run was launched with `tee`. `results.txt` is a readable export from
+the report, including settings, dataset counts, epoch history, and final and
+per-epoch evaluation details; it does not reconstruct console timing or warnings.
+These text exports and charts are post-processing artifacts, not automatic
+outputs of the trainer.
+
+The [robot charts](../data/training/robot-full-20261201-110818/plots/training-summary.png)
+and [human charts](../data/training/human-full-20261202-120412/plots/training-summary.png)
+include loss, accuracy, confusion matrix, precision/recall/F1, per-action F1 across
+epochs, and action distributions. The human plot directory also contains six
+separate PNGs. Fold metrics without examples are shown as not evaluated.
+
+To regenerate the saved artifacts from the repository root:
+
+```bash
+# Additional plotting dependencies; not needed for training itself.
+.venv/bin/python -m pip install matplotlib numpy
+.venv/bin/python data/training/robot-full-20261201-110818/plots/plot_results.py
+.venv/bin/python data/training/human-full-20261202-120412/plots/write_results.py
+.venv/bin/python data/training/human-full-20261202-120412/plots/plot_results.py
+```
+
+Each script writes beside its own run's report or in its `plots/` directory,
+replacing previously generated outputs. No checkpoints are loaded or retrained.
+The human writer reads the adjacent `report.json`; the plotting scripts also
+accept an optional report path, but still write into their own script directory.
+They are run-specific, so adapt labels and coverage handling before reusing them
+for another population. Training artifacts are not globally ignored by Git;
+review files before committing, particularly large checkpoints.
 
 ## 4. Play against a checkpoint
 
@@ -384,10 +451,11 @@ baselines does not establish profitability or equilibrium play.
 
 ## Next improvements
 
-First measure preprocessing time, compressed bytes per decision, and CPU/GPU
-training throughput on the pilot, then expand the selected bot/run coverage.
-Next add learned or bucketed bet sizing and stronger benchmark opponents.
+Full robot and human training runs have now completed. Priorities include
+known-card human fold coverage, learned or bucketed bet sizing, and stronger
+benchmark opponents. For a new corpus or machine, measure preprocessing time,
+compressed bytes per decision, and CPU/GPU throughput on a pilot before scaling.
 File-parallel preprocessing, a streaming TOML reader, and finer checkpoint
 recovery are later throughput/reliability improvements if measurement warrants
-those changes. Do not start a full 214 GiB conversion before checking pilot
-storage requirements and eligibility counts.
+those changes. A completed run does not establish storage requirements or
+eligibility for a different archive; validate new selections independently.

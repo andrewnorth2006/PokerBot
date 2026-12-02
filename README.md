@@ -3,14 +3,17 @@
 Supervised poker action learning from human and robot hand histories.
 See [the source guide](src/README.md) for the directory map and interfaces.
 
-# __VERY IMPORTANT TO UNDERSTAND THAT THIS UNDERREPRESENTS EARLY FOLDERS, ONLY TRAINED ON SHOWDOWN HANDS__
+**Human-data limitation:** only decisions by players with complete recoverable
+hole cards become examples. The completed HandHQ run has **zero fold labels**
+in every split. The robot run includes fold labels because both holdings are
+known. Neither model's action accuracy is a poker win rate.
 
 ## Current direction — supervised MLP imitation
 
 We are building supervised examples that pair a player's pre-action information
 with their observed action. The bundled Pluribus hands currently serve as
-pipeline fixtures. The parser accepts human PHHS collections for the planned
-training dataset; this pipeline does not filter labels by player name.
+pipeline fixtures. Full robot and HandHQ human training runs have completed;
+this pipeline does not filter labels by player name.
 
 ```text
 PHH / PHHS → iter_hands (deduplicated) → generate_states → readable PokerState objects
@@ -24,7 +27,9 @@ interfaces, eligibility rules, output contract, and training usage.
 
 Preprocessing now validates clockwise betting order, rejects logs ending with
 an outstanding decision, and deduplicates source hands before emitting examples.
-Duplicate provenance is retained; conflicting copies of a site hand stop the run.
+Duplicate provenance is retained; conflicting copies of a site hand stop the run
+unless cache preparation explicitly uses `--skip-file-errors` to exclude the
+whole conflicting file.
 One immutable `EncodingConfig` controls table capacity, history length, and
 encoder version. Encoded examples carry this configuration for validation when
 combining future training batches. The encoder feature layout is unchanged.
@@ -41,7 +46,7 @@ Run a bundled hand through the pipeline from the repository root:
 PYTHONPATH=src python3 main.py
 PYTHONPATH=src python3 main.py path/to/hand.phh
 PYTHONPATH=src python3 main.py real_data/phh-dataset/data/human_hands/abs_hand1.phhs --parse-only
-python3 -m unittest discover -s tests -v
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
 ```
 
 Train a discrete action policy on the human samples (PyTorch required):
@@ -58,8 +63,10 @@ by a seeded hash of each deduplicated source hand. Every decision from a hand
 stays in one split. Validation loss selects `best.pt` and triggers early stopping;
 the selected model is then evaluated on test once. `report.json` records the
 splits, skipped hands, epoch history, losses, accuracy, per-action metrics, and
-confusion matrices. Choose a new output directory for each run. Generated runs
-under `data/training/` are ignored by Git.
+confusion matrices. Choose a new output directory for each run. Training outputs
+are **not ignored globally**: selected robot checkpoints and both full-run reports
+are tracked. Caches and several older runs are ignored by `.gitignore`; check
+`git status` before adding generated artifacts.
 
 The three outputs are fold, check/call, and bet/raise. There is no bet-size
 prediction or size loss; chip amounts remain useful input context. Illegal
@@ -69,6 +76,24 @@ action probabilities, or `None` if its rules-provided legal actions are empty.
 See [training and inference details](src/README.md#training-and-inference).
 For the network architecture, tensor shapes, loss, and weight updates, see
 [Deep Learning Implementation](DEEP_LEARNING_IMPLEMENTATION.md).
+
+### Completed training results
+
+Both full runs completed 20 CUDA epochs with hidden widths `512 256 128`, batch
+size 2,048, and learning rate 0.0003. These run settings differ from CLI defaults.
+
+| Run | Selected epoch | Test decisions | Test accuracy | Saved results |
+|---|---:|---:|---:|---|
+| Robot heads-up | 20 | 80,169,555 | 73.2377% | [Report and charts](data/training/robot-full-20261201-110818/) |
+| Human HandHQ | 19 | 1,672,022 | 79.1889% | [Report and charts](data/training/human-full-20261202-120412/) |
+
+Selection uses validation loss. The accuracies are not a direct comparison of
+model strength: datasets, split grouping, seat capacity, and action coverage
+differ. Human fold performance is not evaluated. See
+[completed runs and limitations](DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations)
+and [logging and chart commands](docs/TRAINING_AND_PLAY.md#saved-results-and-charts).
+The full robot `best.pt` is tracked; the full human checkpoints currently remain
+local. The [app guide](app/README.md#choosing-a-model) explains model selection.
 
 ### Choose human or robot training
 

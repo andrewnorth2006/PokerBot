@@ -4,20 +4,31 @@ Static project website for Poker AI Bot (STAT 3654, Virginia Tech, Fall 2026, Te
 
 ## What is here
 
-Plain HTML, one stylesheet and a few small ES modules. No build step, no framework, no external fonts, CDNs or analytics; the only third-party code is a vendored copy of three.js. All links are relative, so the site also works under a GitHub Pages project path such as `/PokerBot/`.
+Plain HTML, a shared stylesheet, a results stylesheet, and small ES modules. No build step, no framework, no external fonts, CDNs or analytics; the only third-party code is a vendored copy of three.js. All links are relative, so the site also works under a GitHub Pages project path such as `/PokerBot/`.
 
-**Works without JavaScript; JavaScript adds visualizations.** Every page is complete with JavaScript off. The interactive pieces are progressive enhancements, and each has a static fallback.
+**Core page text works without JavaScript; JavaScript adds visualizations.**
+The pilot results widget requires JavaScript to render its metrics; its no-JS
+fallback links to the underlying JSON. Other widgets have static fallbacks.
+
+The website pages still show the historical human verification run and robot
+pilot, rather than the completed full runs. Current robot and human results,
+including saved plots, are documented in
+[Deep Learning Implementation](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations).
+Updating repository reports does not automatically update the website.
 
 | File | Contents |
 |---|---|
 | `index.html` | Overview: 3D hero, problem, interactive pipeline, key facts, related-work placeholder. The only page with the import map for three.js |
 | `data.html` | Data source, eligibility rules, splits, known-card limitation, split-size chart |
 | `methodology.html` | Preprocessing, encoding (with the encoding explorer), model, masking (with the network and softmax demo), training, evaluation, inference |
-| `results.html` | Preliminary verification-run results, caveats, conclusion and future work |
+| `results.html` | Historical human verification results and a separate interactive robot-pilot results section; caveats and remaining evaluation TODOs |
 | `ethics.html` | Ethics and responsible use |
-| `demo.html` | Planned web demo (placeholder) and terminal play |
+| `demo.html` | Placeholder for a hosted demo URL and terminal play; the local Streamlit app already exists in `app/` |
 | `team.html` | Members, course details, links |
-| `assets/style.css` | All styles: dark felt theme matching the web app in `app/` (one system sans font stack, mono for code), reduced motion, light print styles |
+| `assets/style.css` | Shared styles: dark felt theme matching the web app in `app/` (one system sans font stack, mono for code), reduced motion, light print styles |
+| `assets/results.css` | Styles for the pilot results widget |
+| `assets/js/results.js` | Robot-pilot loss curves, confusion matrix, per-action metrics, and action distributions from `data/pilot-results.json` |
+| `data/pilot-results.json` | Sanitized metrics from the pinned robot-pilot report |
 | `assets/favicon.svg` | Site icon |
 | `assets/js/main.js` | Entry module on every page: adds the `js` class, progress bar, scroll reveal, key-fact count-up, and loads the page widgets below with dynamic `import()` |
 | `assets/js/reveal.js` | Scroll reveal, reading-progress bar, count-up |
@@ -32,14 +43,14 @@ Plain HTML, one stylesheet and a few small ES modules. No build step, no framewo
 | `assets/js/mlp.js` | Network diagram and masked-softmax demo (methodology) |
 | `assets/js/chart.js` | Split-size chart (data); reads its numbers from the page's table |
 | `vendor/three/` | three.js 0.185.1 (MIT) and 11 unmodified addons from the same package, see `vendor/README.md` |
-| `dev/` | Encoder cross-check: `make-encoder-fixtures.py`, `encoder-check.mjs`, `fixtures/` (not loaded by the site) |
+| `dev/` | Encoder fixtures/checks plus `build-results-data.mjs` and `results-check.mjs` for pilot metrics (not loaded by the site) |
 | `.nojekyll` | Tells GitHub Pages to serve files as-is |
 
 The header, nav and footer are repeated in each page. If you change one, change all seven. Navigation is plain links and never depends on JavaScript.
 
 ### Graceful degradation
 
-- **No JavaScript** (or opened via `file://`, where browsers block ES modules): all text, tables and the static SVG diagrams are shown; each interactive widget shows a short `<noscript>` note instead.
+- **No JavaScript** (or opened via `file://`, where browsers block ES modules): static text, tables and SVG diagrams remain visible; widgets show `<noscript>` notes. The dynamically generated pilot metrics are available through the linked JSON instead.
 - **No WebGL, or three.js fails to load** (or the WebGL context is lost): the hero keeps, or goes back to, its static SVG table scene. After a context loss the scene is rebuilt when the browser restores the context. `main.js` only loads three.js on the Overview page when WebGL is available, motion is not reduced and the browser has not asked to save data (`prefers-reduced-data` or Save-Data).
 - **`prefers-reduced-motion: reduce`**: no 3D scene (static SVG hero), no pulses, scroll reveal or count-up; widgets work without animated transitions.
 - The hero canvas is `aria-hidden` and decorative; its render loop pauses when off-screen or when the tab is hidden, the pixel ratio is capped (2, or 1.5 on narrow screens, lower on slower tiers), and GPU resources are disposed on `pagehide`. Switching on reduced motion while the page is open returns the hero to the static scene.
@@ -88,6 +99,9 @@ From the repository root:
 PYTHONPATH=src python3 website/dev/make-encoder-fixtures.py > website/dev/fixtures/encoder-v2-fixtures.json
 node website/dev/encoder-check.mjs
 
+# Verify the pilot metrics against their pinned source report.
+node website/dev/results-check.mjs
+
 # Syntax check every module
 for f in website/assets/js/*.js; do node --input-type=module --check < "$f"; done
 
@@ -98,30 +112,50 @@ npx html-validate@8.18.2 website/*.html
 
 For the 3D hero, `data-mode` (`static` or `webgl`) and `data-quality` on the hero section show what is running; `?hero-quality=high` forces the full pipeline.
 
-The browser checks used for this branch (link and anchor resolution, console errors, overflow at 360/390/1280 px, widget assertions, WebGL through SwiftShader, no-JS and reduced-motion passes) were run with Playwright from outside the repo and are described in the pull request.
+Earlier browser checks (link and anchor resolution, console errors, overflow at
+360/390/1280 px, widget assertions, WebGL through SwiftShader, no-JS and
+reduced-motion passes) were run with Playwright outside the repo and described
+in the original pull request. They are historical checks, not a claim that the
+browser suite was rerun for this documentation update.
+
+## Pilot results source
+
+`dev/build-results-data.mjs` reads the robot-pilot report from pinned commit
+`8789da5bcc9dec62f08a7eaa407738e4deab0690` and writes `data/pilot-results.json`,
+omitting absolute paths and machine-specific fields. The source metadata's
+`andrew` branch name records provenance; the pinned report is also in `main`'s
+history. Run `node website/dev/build-results-data.mjs` to regenerate that pilot
+payload and `node website/dev/results-check.mjs` to check it.
+
+Although the builder accepts a report-path argument, its provenance and page
+labels are pilot-specific. Do not substitute a full-run report without updating
+those labels, provenance, and coverage handling together. Human fold metrics
+require explicit no-example handling. Full-run figures currently live in the
+repository's `data/training/` folders, outside the deployed website directory.
 
 ## Open TODOs
 
-Missing information is marked in the pages as a highlighted `<mark class="todo">[TODO: ...]</mark>`. Find them with `grep -n 'class="todo"' website/*.html`.
+Missing information is marked in the pages as a highlighted `<mark class="todo">[TODO: ...]</mark>`. Find them with `rg -n 'class="todo"' website/*.html`. The counts below reflect
+the current HTML, not missing work in the repository training pipeline.
 
 | Page | TODOs |
 |---|---:|
 | `index.html` | 1 (related work and citations) |
-| `data.html` | 3 (final dataset size, license/anonymization, data visualizations) |
+| `data.html` | 4 (full-run dataset size, cache split sizes, license/anonymization, data visualizations) |
 | `methodology.html` | 0 |
-| `results.html` | 8 (final results, metrics, loss curves, baselines, pros/cons, play evaluation, figure, conclusion) |
+| `results.html` | 9 (full results, metrics, loss curves, baselines, pros/cons, play evaluation, figure, conclusion, pilot play/baseline evaluation) |
 | `ethics.html` | 3 (site policy citations, release/licensing decision, license/anonymization), plus one `[TODO]` shown as an example in the Transparency section |
-| `demo.html` | 2 (live demo URL, screenshot) |
+| `demo.html` | 2 (hosted demo URL, screenshot; the local app is already implemented) |
 | `team.html` | 8 (3 contribution percentages, roles, repo access, paper, slides, demo link) |
 
 ## Hosting
 
 The site deploys from `website/` (excluding `website/dev/`) to GitHub Pages at https://andrewnorth2006.github.io/PokerBot/ through [`.github/workflows/pages.yml`](../.github/workflows/pages.yml). The workflow only runs on the default branch `main`: on pushes that touch `website/**` or the workflow file, or when started by hand from the Actions tab.
 
-One-time setup (repo admin, Andrew):
-
-1. In Settings > Pages > Build and deployment, set Source to "GitHub Actions".
-2. Merge this change into `andrew-max-additions`, then get it onto `main` (merge `andrew-max-additions` into `main`, or otherwise land the workflow there).
-3. After the workflow succeeds on `main`, the site is live at https://andrewnorth2006.github.io/PokerBot/.
+The workflow is already on `main`; no intermediate branch merge is needed.
+Repository Settings > Pages > Build and deployment must use "GitHub Actions".
+Check the deployment run in Actions for current publication status. Only files
+inside `website/` (except `dev/`) are published, so repository-root reports and
+charts are not automatically hosted on Pages.
 
 Local preview is unchanged: `cd website && python3 -m http.server 8000`.

@@ -5,7 +5,7 @@ This document explains the supervised neural network implemented in
 how poker rules constrain its output, and how a trained model is evaluated
 and used. It describes the current implementation rather than a proposed design.
 
-Last reviewed against the implementation and saved full-run report: **December 2, 2026**.
+Last reviewed against the implementation and saved full-run reports: **December 2, 2026**.
 Both human and heads-up robot training use this learning code. Large datasets
 use the disk-backed pipeline in [cache.py](src/pokerbot/learning/cache.py).
 
@@ -563,11 +563,55 @@ regenerates the charts from `report.json` using Matplotlib and NumPy, without
 loading checkpoints or retraining. These plotting packages are separate from
 the training requirements.
 
+### Completed full human run
+
+The [HandHQ report](data/training/human-full-20261202-120412/report.json) records
+20 completed CUDA epochs using 644 input features (ten-seat capacity), hidden
+widths `512 → 256 → 128`, batch size 2,048, learning rate 0.0003, eight workers,
+and seed 42. Splits use source-hand grouping. The selected checkpoint is epoch
+**19**, with validation loss **0.444175** and accuracy **79.1750%**. Its test loss
+is **0.444247** and test accuracy is **79.1889%**.
+
+| Split | Usable hands | Decisions |
+|---|---:|---:|
+| Training | 2,177,523 | 13,400,861 |
+| Validation | 272,802 | 1,682,306 |
+| Test | 271,307 | 1,672,022 |
+
+The cache records 21,460,814 unique input hands, of which 2,721,632 supply the
+16,755,189 decisions above. It also records 17,833,321 hands without examples,
+905,861 skipped hands, and 149 skipped source files. These rejected or ineligible
+hands are not additional training examples.
+
+**Every split has zero fold labels.** Fold precision, recall, and F1 are stored
+as zero by the evaluator's undefined-metric convention; fold performance was
+not evaluated. The charts use N/A or omit the unsupported fold curve.
+
+| Test action | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Fold | N/A (no examples) | N/A | N/A |
+| Check/call | 81.85% | 90.01% | 85.73% |
+| Bet/raise | 70.58% | 54.56% | 61.55% |
+
+The [results text](data/training/human-full-20261202-120412/results.txt),
+[original console log](data/training/human-full-20261202-120412/training.txt),
+[chart sheet](data/training/human-full-20261202-120412/plots/training-summary.png),
+[PDF](data/training/human-full-20261202-120412/plots/training-summary.pdf), and
+[separate PNGs and generation scripts](data/training/human-full-20261202-120412/plots/)
+are saved alongside the report. The full human checkpoints are currently local,
+whereas the full robot checkpoints are tracked in Git.
+
+The higher human test accuracy does not establish a stronger poker model:
+action coverage, source population, table capacity, and split grouping differ.
+Both evaluations measure imitation, not winnings. The human data's known-card
+selection still excludes decisions whose acting player's holding cannot be
+recovered, including the missing fold examples.
+
 ### Historical human baseline and verification
 
 The previously documented three-epoch CPU verification run on November 25, 2026
 reported 24,307 eligible decisions from 3,798 usable unique hands. These are
-historical human-sample results, not totals for the current robot cache:
+historical human-sample results, not totals for either completed full run:
 
 | Split | Hands | Decisions |
 |---|---:|---:|
@@ -577,7 +621,7 @@ historical human-sample results, not totals for the current robot cache:
 
 Epoch 2 had the lowest validation loss and was selected. Its test accuracy
 was approximately **71.1%**. The recorded artifact location was
-`data/training/baseline-2026-11-25/`, which is ignored by Git. Its `report.json`
+`data/training/baseline-2026-11-25/`, whose artifacts are not tracked. Its `report.json`
 was not present during the November 28 documentation review, so these historical
 metrics were not independently revalidated.
 
@@ -618,9 +662,10 @@ tests**. CUDA training was not rerun during this review; historical CUDA smoke
 checks do not establish validation of the current working tree.
 
 The December 2 documentation update checked the current training/cache code,
-the saved full-run report, local document links, and whitespace. It did not
-rerun training or the regression suite; the 106-test result above remains a
-historical result.
+both saved full-run reports, local document links and anchors, shell/Python
+example syntax, CLI help entry points, and whitespace. The website pilot-data
+checker also passed. Training and the full regression suite were not rerun;
+the 106-test result above remains a historical result.
 
 ## 12. Code reference
 
