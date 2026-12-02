@@ -5,7 +5,7 @@ This document explains the supervised neural network implemented in
 how poker rules constrain its output, and how a trained model is evaluated
 and used. It describes the current implementation rather than a proposed design.
 
-Last reviewed against the working-tree implementation: **November 28, 2026**.
+Last reviewed against the implementation and saved full-run report: **December 2, 2026**.
 Both human and heads-up robot training use this learning code. Large datasets
 use the disk-backed pipeline in [cache.py](src/pokerbot/learning/cache.py).
 
@@ -113,7 +113,8 @@ PHH / PHHS files
    retained separately from network features.
 2. **Deduplicate.** `hand_identity` uses venue plus original hand ID when both
    exist, otherwise a normalized content fingerprint. Identical copies contribute
-   examples once; conflicting copies of the same source identity are hard errors.
+   examples once; conflicting copies of the same source identity are errors
+   (the cache-only file-skipping option below can exclude the conflicting file).
    Raw-input loading holds the deduplicated corpus in memory; the cache builder
    maintains global identities and source references in SQLite.
 3. **Recover cards and select eligible players.** `recover_hole_cards` combines
@@ -143,8 +144,15 @@ history_length=20)` or `--max-players 6`; robot encoding uses `max_players=2`.
 Hands without any recoverable complete holding produce no human examples.
 Unknown stacks and unsupported replay setups are rejected rather than invented.
 `--skip-invalid` can record and skip eligibility/replay/encoding failures;
-malformed files, unsupported variants, and duplicate conflicts still stop the run.
-Without this flag, eligibility/replay/encoding failures also stop the build.
+malformed files, unsupported variants, and duplicate conflicts still stop the run
+with that option alone. Without it, eligibility/replay/encoding failures also
+stop the build. Cache preparation additionally supports `--skip-file-errors`:
+it skips an entire unreadable, oversized, or invalid source file, including one
+with a duplicate conflict, and records the reason in `index.sqlite`'s
+`skipped_files` table. Any partial contributions from that file are rolled back.
+The manifest records `skipped_file_count` when this option is enabled. Cache
+storage failures, interrupts, and changes to previously completed sources still stop
+preparation. This option does not apply to raw-input training.
 
 ## 3. Network architecture
 
@@ -300,7 +308,10 @@ or action resampling in the current training loop.
 An epoch is one pass through the training examples. Reported training loss
 is the example-weighted average of batch losses collected as weights change
 through that epoch. Each decision has equal weight, so hands with more eligible
-decisions contribute more terms to the objective.
+decisions contribute more terms to the objective. Training accuracy is likewise
+collected from each batch's masked predictions before its weight update;
+`train_epoch` returns both mean loss and accuracy. It is not a separate evaluation
+of the final epoch weights on the training split.
 
 ## 7. Splits, validation, and model selection
 
@@ -368,7 +379,8 @@ Training writes the following artifacts:
   and training options. It is an inference checkpoint and does not contain
   optimizer state for resuming training.
 - **`report.json`**: split counts, missing training classes, training options,
-  epoch history, selected epoch, and validation/test metrics. Raw-input reports
+  epoch history (including `train_loss`, `train_accuracy`, and validation metrics),
+  selected epoch, and validation/test metrics. Raw-input reports
   include hand identities and rejection details; cached datasets keep those
   potentially large diagnostics in `index.sqlite`.
 - **`last.pt`**: cached runs only; model and optimizer state, CPU/CUDA random
@@ -388,9 +400,10 @@ report are also published atomically. Starting a new run refuses an output
 directory containing `best.pt`, `last.pt`, `report.json`, or `epoch-*.pt` files.
 
 Cache preparation separately produces `index.sqlite`, `.pt.gz` shards, and
-`manifest.json`. The manifest is published only after the entire selected input
-passes processing and all splits contain eligible decisions. It records the
-encoding, source and split options, duplicate counts, usable hands, decisions,
+`manifest.json`. The manifest is published only after selected input processing
+finishes (including explicitly allowed skips) and all splits contain eligible
+decisions. It records the encoding, source and split options, duplicate counts,
+usable hands, decisions,
 action counts, and shard list. Training refuses an incomplete cache.
 
 Preparation resumes at **source-file boundaries**: repeat the original build
@@ -495,6 +508,11 @@ Device selection defaults to CUDA when available, otherwise CPU. Use
 `--device cpu` or `--device cuda` to select explicitly. The default CPU thread
 count is four and can be changed with `--num-threads`.
 
+Console output now includes the run configuration and GPU name, training and
+validation durations and decisions per second, checkpoint saves, early-stopping
+status, and final test timing. CUDA phase timing synchronizes queued GPU work.
+These timings are console diagnostics; they are not saved in `report.json`.
+
 In raw-input training the seed controls split membership, model initialization,
 and training-batch shuffling. For cached training, preparation determines splits
 and the training seed controls initialization and shuffling. Results can still
@@ -502,7 +520,50 @@ differ across hardware and PyTorch versions.
 Encoder settings and model widths are stored so inference reconstructs the
 same input layout and architecture.
 
-## 11. Historical baseline, verification, and data limitations
+## 11. Results, historical baseline, verification, and data limitations
+
+### Completed full robot run
+
+The saved [full-run report](data/training/robot-full-20261201-110818/report.json)
+contains 20 completed CUDA epochs using 444 input features, hidden widths
+`512 → 256 → 128`, batch size 2,048, learning rate 0.0003, eight data-loader
+workers, and seed 42. These are this run's settings; the defaults described
+above remain unchanged. Snapshots were saved every five epochs.
+
+After removing 14,284,628 duplicate hands, the dataset contains 157,255,372 unique
+hands and 826,128,101 decisions, grouped into splits by ACPC year/run:
+
+| Split | Hands | Decisions |
+|---|---:|---:|
+| Training | 124,413,908 | 653,679,719 |
+| Validation | 17,508,370 | 92,278,827 |
+| Test | 15,333,094 | 80,169,555 |
+
+All three actions are represented in every split. Epoch **20** was selected by
+minimum validation loss (**0.592882**), with **72.8215%** validation accuracy.
+Its test loss is **0.590016** and test accuracy is **73.2377%**. Epoch 16 had
+slightly higher validation accuracy, but accuracy does not select the checkpoint.
+
+| Test action | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Fold | 74.33% | 76.95% | 75.61% |
+| Check/call | 75.25% | 76.62% | 75.93% |
+| Bet/raise | 69.29% | 66.17% | 67.70% |
+
+The largest off-diagonal confusion is recorded bet/raise predicted as check/call:
+8,237,178 decisions, or 31.28% of recorded bets/raises. These metrics measure
+agreement with recorded robot actions, not poker win rate or profitability.
+
+The [chart sheet (PNG)](data/training/robot-full-20261201-110818/plots/training-summary.png)
+and [PDF](data/training/robot-full-20261201-110818/plots/training-summary.pdf)
+show training/validation loss and accuracy, the test confusion matrix, test
+precision/recall/F1, validation F1 by action, and split action distributions.
+The [plotting script](data/training/robot-full-20261201-110818/plots/plot_results.py)
+regenerates the charts from `report.json` using Matplotlib and NumPy, without
+loading checkpoints or retraining. These plotting packages are separate from
+the training requirements.
+
+### Historical human baseline and verification
 
 The previously documented three-epoch CPU verification run on November 25, 2026
 reported 24,307 eligible decisions from 3,798 usable unique hands. These are
@@ -555,6 +616,11 @@ passed. Before committing the accompanying training changes on November 28,
 `PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` passed all **106
 tests**. CUDA training was not rerun during this review; historical CUDA smoke
 checks do not establish validation of the current working tree.
+
+The December 2 documentation update checked the current training/cache code,
+the saved full-run report, local document links, and whitespace. It did not
+rerun training or the regression suite; the 106-test result above remains a
+historical result.
 
 ## 12. Code reference
 
