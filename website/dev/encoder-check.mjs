@@ -62,6 +62,8 @@ report(maskedSoftmax([1, 2, 3], [false, false, false]) === null, 'masked softmax
 
 // 4. Length formula and history slot width.
 report(featureCount(10, 20) === 644 && 4 * 52 + 4 + 5 * 10 + 2 + 20 * (10 + 9) === 644 && fx.config.feature_count === 644, 'feature count 4x52 + 4 + 5x10 + 2 + 20x(10+9) = 644');
+report(featureCount(2, 20) === 444 && featureCount(6, 20) === 544,
+  'feature count with 2 seats = 444 (full robot run) and 6 seats = 544 (formula only; the fixtures cover 10 seats)');
 report(historySlotLength(10) === 19 && 10 + 3 + 4 + 1 + 1 === 19, 'history slot width 10 + 3 + 4 + 1 + 1 = 19');
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');

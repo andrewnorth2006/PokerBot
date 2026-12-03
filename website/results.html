@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Results (preliminary) | Poker AI Bot</title>
-  <meta name="description" content="Preliminary results from a 3-epoch CPU verification run, with caveats and planned evaluation.">
+  <title>Results | Poker AI Bot</title>
+  <meta name="description" content="Metrics from the full heads-up robot and ten-seat human training runs, plus the robot pilot and the historical verification run.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0A1612">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -38,23 +38,165 @@
     <div class="page-head-grid">
       <div class="page-head-text">
   <p class="eyebrow">Results</p>
-  <h1>Preliminary results</h1>
+  <h1>Results</h1>
+  <p class="lede">Two full training runs are complete: a heads-up robot model and a ten-seat human (HandHQ) model. Each model's accuracy is how often its top action matches the action recorded in held-out hands.</p>
       </div>
       <div class="page-head-aside">
   <div class="banner" role="note">
-    <p class="banner-label">Preliminary</p>
-    <p>These numbers come from a short 3-epoch CPU verification run on November 25, 2026. Its purpose was to check that the pipeline works end to end, not to produce final results. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, in the repository.</p>
+    <p class="banner-label">Caveats</p>
+    <p>Accuracy here measures imitation of recorded actions and says nothing about win rate or profit. The robot and human accuracies are not directly comparable, because the two runs differ in data, split grouping, seat capacity and action coverage. The human data has no fold examples, so its fold metrics are shown as N/A instead of 0%.</p>
   </div>
       </div>
     </div>
   </header>
 
-  <section aria-labelledby="run">
-    <h2 id="run">Verification run</h2>
+  <section aria-labelledby="glance">
+    <h2 id="glance">Full runs at a glance</h2>
+    <p>Every number and chart on this page comes from the runs' <code>report.json</code> files, listed under <a href="#sources">Sources</a>.</p>
+    <ul class="run-nav small">
+      <li><a href="#robot-full">Full robot run</a></li>
+      <li><a href="#human-full">Full human run</a></li>
+      <li><a href="#caveats">How to read these numbers</a></li>
+      <li><a href="#pilot">Robot pilot</a></li>
+      <li><a href="#verification">Historical verification run</a></li>
+    </ul>
+    <div class="table-wrap run-compare" role="region" aria-labelledby="glance-caption" tabindex="0">
+      <table>
+        <caption id="glance-caption">Full robot and human runs, selected checkpoint</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Robot (heads-up)</th><th scope="col" class="num">Human (HandHQ)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Dataset profile</th><td class="num"><code><span data-src="robot:dataset.profile" data-fmt="raw">robot-headsup</span></code></td><td class="num"><code><span data-src="human:dataset.profile" data-fmt="raw">standard</span></code></td></tr>
+          <tr><th scope="row">Seats (input features)</th><td class="num"><span data-src="robot:dataset.encoding_config.max_players" data-fmt="raw">2</span> (<span data-src="robot:dataset.feature_count" data-fmt="raw">444</span>)</td><td class="num"><span data-src="human:dataset.encoding_config.max_players" data-fmt="raw">10</span> (<span data-src="human:dataset.feature_count" data-fmt="raw">644</span>)</td></tr>
+          <tr><th scope="row">Split grouped by</th><td class="num"><span data-src="robot:dataset.split.group_by" data-fmt="raw">acpc-run</span></td><td class="num"><span data-src="human:dataset.split.group_by" data-fmt="raw">hand</span></td></tr>
+          <tr><th scope="row">Test accuracy</th><td class="num"><strong><span data-src="robot:test.accuracy" data-fmt="pct4">73.2377%</span></strong></td><td class="num"><strong><span data-src="human:test.accuracy" data-fmt="pct4">79.1889%</span></strong></td></tr>
+          <tr><th scope="row">Test decisions</th><td class="num"><span data-src="robot:test.decision_count" data-fmt="int">80,169,555</span></td><td class="num"><span data-src="human:test.decision_count" data-fmt="int">1,672,022</span></td></tr>
+          <tr><th scope="row">Test loss</th><td class="num"><span data-src="robot:test.loss" data-fmt="dec6">0.590016</span></td><td class="num"><span data-src="human:test.loss" data-fmt="dec6">0.444247</span></td></tr>
+          <tr><th scope="row">Validation accuracy</th><td class="num"><span data-src="robot:validation.accuracy" data-fmt="pct4">72.8215%</span></td><td class="num"><span data-src="human:validation.accuracy" data-fmt="pct4">79.1750%</span></td></tr>
+          <tr><th scope="row">Validation loss</th><td class="num"><span data-src="robot:validation.loss" data-fmt="dec6">0.592882</span></td><td class="num"><span data-src="human:validation.loss" data-fmt="dec6">0.444175</span></td></tr>
+          <tr><th scope="row">Best epoch (of epochs run)</th><td class="num"><span data-src="robot:best_epoch" data-fmt="raw">20</span> of <span data-src="robot:epochs_trained" data-fmt="raw">20</span></td><td class="num"><span data-src="human:best_epoch" data-fmt="raw">19</span> of <span data-src="human:epochs_trained" data-fmt="raw">20</span></td></tr>
+          <tr><th scope="row">Test fold F1</th><td class="num"><span data-src="robot:test.per_action.f.f1" data-fmt="pct2">75.61%</span></td><td class="num">N/A (no fold examples)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Both runs: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs with early-stopping patience <span data-src="robot:training.patience" data-fmt="raw">5</span>, seed <span data-src="robot:training.seed" data-fmt="raw">42</span>, encoder v2 with the last 20 actions of history. These settings differ from the command-line defaults. The best epoch has the lowest validation loss, and only that checkpoint is evaluated on the test split.</p>
+  </section>
+
+  <section id="robot-full" class="run-section" aria-labelledby="robot-full-title" data-results data-results-src="data/robot-full-results.json" data-results-label="full robot run">
+    <h2 id="robot-full-title">Full robot run</h2>
+    <div class="banner pilot-banner" role="note">
+      <p class="banner-label">Robot, heads-up</p>
+      <p>Heads-up (2 seats, 444 features) model trained on robot hand logs with the <code>robot-headsup</code> profile: <span data-src="robot:dataset.deduplication.unique_hands" data-fmt="int">157,255,372</span> unique hands from <span data-src="robot:dataset.source_file_count" data-fmt="int">57,180</span> source files, after removing <span data-src="robot:dataset.deduplication.duplicate_count" data-fmt="int">14,284,628</span> duplicate hands. Both players' holdings are known, so all three actions, including folds, have examples in every split.</p>
+      <p class="small muted pilot-source">Source: <code>data/training/robot-full-20261201-110818/report.json</code>, commit <code>4db10bf</code>.</p>
+    </div>
+    <p class="small muted pilot-status" data-results-status>Loading the full robot results&hellip;</p>
+    <noscript><p class="widget-note">With JavaScript on, the full robot results (accuracy, loss and accuracy curves, confusion matrix, per-action metrics and split sizes) appear here. The numbers are in <a href="data/robot-full-results.json">data/robot-full-results.json</a>.</p></noscript>
+    <div class="pilot-body" data-results-body hidden></div>
+    <details class="pilot-details run-figure">
+      <summary>Show the team's original chart sheet for this run</summary>
+      <figure class="run-figure">
+        <img src="assets/img/results/robot-full-training-summary.webp" width="1200" height="1200" loading="lazy" decoding="async" alt="Chart sheet for the full robot run: loss and accuracy across training, the test confusion matrix, test precision, recall and F1, validation F1 by action, and the recorded action distribution by split. Selected epoch 20, test accuracy 73.24%.">
+        <figcaption>Chart sheet by Andrew North, generated from the same report. Source: <code>data/training/robot-full-20261201-110818/plots/training-summary.png</code> (commit <code>c6e7182</code>), resized for the web.</figcaption>
+      </figure>
+    </details>
+  </section>
+
+  <section id="human-full" class="run-section" aria-labelledby="human-full-title" data-results data-results-src="data/human-full-results.json" data-results-label="full human run">
+    <h2 id="human-full-title">Full human run (HandHQ)</h2>
+    <div class="banner pilot-banner" role="note">
+      <p class="banner-label">Human, ten seats</p>
+      <p>Ten-seat (644 features) model trained on HandHQ hand histories with the <code>standard</code> profile. Of <span data-src="human:dataset.deduplication.unique_hands" data-fmt="int">21,460,814</span> unique hands from <span data-src="human:dataset.source_file_count" data-fmt="int">21,633</span> source files, the training data uses the hands where an acting player's two hole cards are known; <span data-src="human:dataset.hands_without_examples" data-fmt="int">17,833,321</span> hands have no eligible decisions and <span data-src="human:dataset.skipped_hand_count" data-fmt="int">905,861</span> were skipped.</p>
+      <p>Every split has zero fold labels, so the model never saw a fold. Fold precision, recall and F1 are undefined and shown as N/A. The report stores them as 0 by convention, and that 0 was never measured.</p>
+      <p class="small muted pilot-source">Source: <code>data/training/human-full-20261202-120412/report.json</code>, commit <code>45e9131</code>. The human checkpoint is not in the repository.</p>
+    </div>
+    <p class="small muted pilot-status" data-results-status>Loading the full human results&hellip;</p>
+    <noscript><p class="widget-note">With JavaScript on, the full human results (accuracy, loss and accuracy curves, confusion matrix, per-action metrics and split sizes) appear here. The numbers are in <a href="data/human-full-results.json">data/human-full-results.json</a>.</p></noscript>
+    <div class="pilot-body" data-results-body hidden></div>
+    <details class="pilot-details run-figure">
+      <summary>Show the team's original chart sheet for this run</summary>
+      <figure class="run-figure">
+        <img src="assets/img/results/human-full-training-summary.webp" width="1200" height="1200" loading="lazy" decoding="async" alt="Chart sheet for the full human run: loss and accuracy across training, the test confusion matrix with the fold row marked N/A, test precision, recall and F1 with fold not evaluated, validation F1 for check/call and bet/raise, and the recorded action distribution by split. Selected epoch 19, test accuracy 79.19%.">
+        <figcaption>Chart sheet by Andrew North, generated from the same report. Source: <code>data/training/human-full-20261202-120412/plots/training-summary.png</code> (commit <code>45e9131</code>), resized for the web.</figcaption>
+      </figure>
+    </details>
+  </section>
+
+  <section aria-labelledby="caveats">
+    <h2 id="caveats">How to read these numbers</h2>
+    <ul class="card-list">
+      <li>Accuracy is agreement with the recorded action in held-out hands. It says nothing about win rate, profit or strength against other players.</li>
+      <li>The human model's higher accuracy does not show that it is the stronger model. The runs differ in data (robot logs versus human HandHQ hands), split grouping (ACPC run versus single hand), seat capacity (2 versus 10) and action coverage: the human data has no folds, so that model only separates check/call from bet/raise.</li>
+      <li>The eligible human examples contain zero fold labels in every split, so the human model had nothing to learn folding from and its accuracy says nothing about folds. Training and evaluating folds needs fold examples with known cards.</li>
+      <li>Human decisions qualify only when the acting player's hole cards are known, which biases the data toward revealed hands. The human accuracy measures imitation on that selected population and does not show how the model would do with new players or sites.</li>
+      <li>We have no baseline comparison yet, so we cannot say how these accuracies compare with simple rules such as always choosing check/call.</li>
+    </ul>
+  </section>
+
+  <div class="row grid-2">
+  <section class="panel" aria-labelledby="checks">
+    <h2 id="checks">Implementation checks</h2>
+    <p>The implementation is covered by 82 automated tests in the documented verification, including:</p>
+    <ul>
+      <li>learning on separable labels,</li>
+      <li>illegal-action masking and its gradients,</li>
+      <li>split isolation,</li>
+      <li>checkpoint save and load round trips,</li>
+      <li>early stopping,</li>
+      <li>seeded CPU reproducibility.</li>
+    </ul>
+    <p>A CUDA train, evaluate and inference check also completed successfully.</p>
+  </section>
+
+
+  <section class="panel" aria-labelledby="todo">
+    <h2 id="todo">Still to come</h2>
+    <ul>
+      <li><mark class="todo">[TODO: comparison against simple baselines (for example always check/call, majority class) and/or other approaches]</mark></li>
+      <li><mark class="todo">[TODO: pros and cons analysis]</mark></li>
+      <li><mark class="todo">[TODO: evaluation of the bots in the play environment (win rate or other play metrics)]</mark></li>
+    </ul>
+  </section>
+  </div>
+
+  <section aria-labelledby="conclusion">
+    <h2 id="conclusion">Conclusion and future work</h2>
+    <div class="grid-2">
+    <div class="panel">
+    <h3>Conclusion</h3>
+    <p><mark class="todo">[TODO: team conclusion, once baselines and play evaluation are available]</mark></p>
+    </div>
+    <div class="panel">
+    <h3>Future work</h3>
+    <p>Directions that follow from the documented limitations:</p>
+    <ul>
+      <li>Add known-card human fold examples so the human model can learn and be evaluated on folding.</li>
+      <li>Add a bet-size prediction head. The model currently predicts only the action class.</li>
+      <li>Evaluate the models beyond imitation accuracy, against baselines and in play.</li>
+      <li>Cover hand histories beyond showdown hands.</li>
+    </ul>
+    </div>
+    </div>
+  </section>
+
+  <section id="pilot" class="pilot run-section" aria-labelledby="pilot-title" data-results data-results-src="data/pilot-results.json" data-results-label="pilot">
+    <h2 id="pilot-title">Robot pilot (earlier run)</h2>
+    <div class="banner pilot-banner" role="note">
+      <p class="banner-label">Pilot</p>
+      <p>Robot pilot: heads-up (2 seats), trained on 120,000 ACPC 2012 2p_nolimit hands before the <a href="#robot-full">full robot run</a>, which replaces it.</p>
+      <p class="small muted pilot-source">Source: <code>data/training/robot-pilot/report.json</code>, branch <code>andrew</code>, commit <code>8789da5</code>.</p>
+    </div>
+    <p class="small muted pilot-status" data-results-status>Loading the pilot results&hellip;</p>
+    <noscript><p class="widget-note">With JavaScript on, the pilot results (accuracy, loss curve, confusion matrix and per-action metrics) appear here. The numbers are in <a href="data/pilot-results.json">data/pilot-results.json</a>.</p></noscript>
+    <div class="pilot-body" data-results-body hidden></div>
+    <p class="small muted">These metrics measure how often the model's top action matches the action actually taken in held-out ACPC logs. They do not measure how well the model plays. Baselines and play evaluation are listed under <a href="#todo">Still to come</a>.</p>
+  </section>
+
+  <section id="verification" class="run-section" aria-labelledby="run">
+    <h2 id="run">Historical human verification run</h2>
+    <p>A 3-epoch CPU run on a small human sample on November 25, 2026, to check that the pipeline works end to end. Neither full run uses it. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, in the repository.</p>
     <div class="grid-2">
     <div class="table-wrap" role="region" aria-labelledby="run-caption" tabindex="0">
       <table>
-        <caption id="run-caption">Verification run summary (preliminary)</caption>
+        <caption id="run-caption">Verification run summary (historical)</caption>
         <tbody>
           <tr><th scope="row">Eligible decisions</th><td>24,307, from 3,798 unique hands</td></tr>
           <tr><th scope="row">Epochs run</th><td>3 (CPU)</td></tr>
@@ -79,77 +221,16 @@
     <p class="small muted">The run's artifacts were saved locally and are ignored by Git, so they are not in the repository. These numbers cannot currently be re-derived from the repository alone.</p>
   </section>
 
-  <section aria-labelledby="caveats">
-    <h2 id="caveats">How to read these numbers</h2>
-    <ul class="card-list">
-      <li><strong>No folds.</strong> The eligible examples contain zero fold labels in every split. The model had no positive fold examples to learn from, and the accuracy says nothing about fold performance. Known-card fold examples are needed to train and evaluate folding.</li>
-      <li><strong>Selected population.</strong> Qualifying decisions are biased toward players whose cards are revealed. The accuracy measures imitation on that selected population. It does not show profitable play, equilibrium behavior, or generalization to new players or sites.</li>
-      <li><strong>No baseline yet.</strong> There is no baseline comparison yet, so we cannot say how this accuracy compares with simple rules such as always choosing check/call.</li>
-    </ul>
-  </section>
 
-  <div class="row grid-2">
-  <section class="panel" aria-labelledby="checks">
-    <h2 id="checks">Implementation checks</h2>
-    <p>The implementation is covered by 82 automated tests in the documented verification, including:</p>
+  <section class="panel strip" aria-labelledby="sources">
+    <h2 id="sources">Sources</h2>
     <ul>
-      <li>learning on separable labels,</li>
-      <li>illegal-action masking and its gradients,</li>
-      <li>split isolation,</li>
-      <li>checkpoint save and load round trips,</li>
-      <li>early stopping,</li>
-      <li>seeded CPU reproducibility.</li>
+      <li>Full robot run: <code>data/training/robot-full-20261201-110818/report.json</code> and <code>results.txt</code> (commit <code>4db10bf</code>); chart sheet in <code>plots/</code> (commit <code>c6e7182</code>). Site data: <a href="data/robot-full-results.json">data/robot-full-results.json</a>.</li>
+      <li>Full human run: <code>data/training/human-full-20261202-120412/report.json</code>, <code>results.txt</code> and <code>plots/</code> (commit <code>45e9131</code>). Site data: <a href="data/human-full-results.json">data/human-full-results.json</a>.</li>
+      <li>Robot pilot: <code>data/training/robot-pilot/report.json</code> (commit <code>8789da5</code>). Site data: <a href="data/pilot-results.json">data/pilot-results.json</a>.</li>
+      <li>Historical verification run and the comparability notes: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, and the repository <code>README.md</code>.</li>
     </ul>
-    <p>A CUDA train, evaluate and inference check also completed successfully.</p>
-  </section>
-
-  <section class="panel" aria-labelledby="todo">
-    <h2 id="todo">Still to come</h2>
-    <ul>
-      <li><mark class="todo">[TODO: final training run results (full epochs, final test accuracy)]</mark></li>
-      <li><mark class="todo">[TODO: per-action precision, recall and F1, and the confusion matrix, from report.json]</mark></li>
-      <li><mark class="todo">[TODO: training and validation loss curves from the epoch history]</mark></li>
-      <li><mark class="todo">[TODO: comparison against simple baselines (for example always check/call, majority class) and/or other approaches]</mark></li>
-      <li><mark class="todo">[TODO: pros and cons analysis]</mark></li>
-      <li><mark class="todo">[TODO: evaluation of the bot in the play environment]</mark></li>
-    </ul>
-    <figure class="placeholder" aria-label="Figure placeholder">
-      <p><mark class="todo">[TODO: figure from report.json]</mark></p>
-    </figure>
-  </section>
-  </div>
-
-  <section aria-labelledby="conclusion">
-    <h2 id="conclusion">Conclusion and future work</h2>
-    <div class="grid-2">
-    <div class="panel">
-    <h3>Conclusion</h3>
-    <p><mark class="todo">[TODO: write after final results]</mark></p>
-    </div>
-    <div class="panel">
-    <h3>Future work</h3>
-    <p>Directions that follow from the documented limitations:</p>
-    <ul>
-      <li>Add known-card fold examples so the model can learn and be evaluated on folding.</li>
-      <li>Add a bet-size prediction head. The model currently predicts only the action class.</li>
-      <li>Evaluate the model beyond imitation accuracy.</li>
-      <li>Cover hand histories beyond showdown hands.</li>
-    </ul>
-    </div>
-    </div>
-  </section>
-
-  <section id="pilot" class="pilot" aria-labelledby="pilot-title" data-results>
-    <h2 id="pilot-title">Pilot model results</h2>
-    <div class="banner pilot-banner" role="note">
-      <p class="banner-label">Pilot model</p>
-      <p>Pilot model: heads-up (2 seats) · trained on 120,000 ACPC 2012 2p_nolimit hands · early result, not the final 10-seat model.</p>
-      <p class="small muted pilot-source">Source: <code>data/training/robot-pilot/report.json</code>, branch <code>andrew</code>, commit <code>8789da5</code>.</p>
-    </div>
-    <p class="small muted pilot-status" data-results-status>Loading the pilot results&hellip;</p>
-    <noscript><p class="widget-note">With JavaScript on, the pilot results (accuracy, loss curve, confusion matrix and per-action metrics) appear here. The numbers are in <a href="data/pilot-results.json">data/pilot-results.json</a>.</p></noscript>
-    <div class="pilot-body" data-results-body hidden></div>
-    <p class="small muted">These metrics measure how often the model's top action matches the action actually taken in held-out ACPC logs. They do not measure how well the model plays. <mark class="todo">[TODO: baselines and play evaluation for the pilot model]</mark></p>
+    <p class="small muted"><code>website/dev/build-full-results-data.mjs</code> and <code>build-results-data.mjs</code> copy the values from the reports without rounding, and <code>website/dev/results-check.mjs</code> checks them.</p>
   </section>
 </div>
   </main>
@@ -157,7 +238,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft, preliminary results</p>
+      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
     </div>
   </footer>
 </body>

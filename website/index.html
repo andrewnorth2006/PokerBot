@@ -82,7 +82,7 @@
       <p class="eyebrow">STAT 3654 &middot; Virginia Tech &middot; Fall 2026 &middot; Team 1</p>
       <h1 id="hero-title">Poker AI Bot</h1>
       <p class="lede">A supervised neural network that predicts the recorded action of a poker player, in human hands or in heads-up robot hands, given only what that player can see right before acting.</p>
-      <p class="hero-status">Project status: the results on this site are <strong>preliminary</strong>. They come from a 3-epoch CPU verification run of the pipeline, not from a final training run.</p>
+      <p class="hero-status">Project status: two full training runs are complete, a heads-up robot model and a ten-seat human model. Their accuracy measures how often each model picks the recorded action, which is different from win rate. Baselines and play evaluation are still to come.</p>
       <p class="hero-actions">
         <a class="btn btn--primary" href="#pipeline">Explore the pipeline</a>
         <a class="btn btn--ghost" href="methodology.html#explorer">Try the encoding explorer</a>
@@ -254,7 +254,7 @@
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-4" aria-labelledby="pipe-tab-4" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 4 of 7</p>
         <h3>Encode</h3>
-        <p>Encoder version 2 turns each snapshot into a feature vector, a separate legal-action mask and a separate label. The same encoder serves robot and human data with different seat counts: 444 values for 2-seat heads-up robots, 544 for a 6-seat human layout and 644 for the 10-seat human default. The observed action is never part of the input.</p>
+        <p>Encoder version 2 turns each snapshot into a feature vector, a separate legal-action mask and a separate label. The same encoder serves robot and human data with different seat counts: 444 values for 2-seat heads-up robots, 544 for a 6-seat human layout and 644 for the 10-seat human default, which the full human run uses. The observed action is never part of the input.</p>
         <p><a class="arrow-link" href="methodology.html#explorer">Try the encoding explorer</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-5" aria-labelledby="pipe-tab-5" tabindex="0" hidden>
@@ -285,9 +285,10 @@
   <dl class="facts">
     <div><dt data-countup>3</dt><dd>actions: fold, check/call, bet/raise</dd></div>
     <div><dt data-countup>444 / 544 / 644</dt><dd>input features with 2, 6 or 10 seats (20 history actions)</dd></div>
-    <div><dt data-countup>256 / 128</dt><dd>hidden units in the MLP (two hidden layers)</dd></div>
+    <div><dt data-countup>256 / 128</dt><dd>default hidden units in the MLP (two hidden layers); the full runs used three: 512, 256, 128</dd></div>
     <div><dt data-countup>198,403</dt><dd>trainable parameters with the ten-seat human default (147,203 with 2 seats, 172,803 with 6)</dd></div>
     <div><dt data-countup>82</dt><dd>automated tests in the documented verification</dd></div>
+    <div><dt><span data-src="robot:test.accuracy" data-fmt="pct2">73.24%</span> / <span data-src="human:test.accuracy" data-fmt="pct2">79.19%</span></dt><dd>test accuracy of the full robot and human runs, which measures imitation (not win rate); the two are <a href="results.html#caveats">not directly comparable</a></dd></div>
   </dl>
 </section>
 
@@ -308,7 +309,7 @@
   <ul class="cards">
     <li><a class="card" href="data.html"><h3>Data</h3><p>The public PHH hand-history dataset, which decisions qualify as training examples, and the hand-level splits, with a chart of the split sizes.</p></a></li>
     <li><a class="card" href="methodology.html"><h3>Methodology</h3><p>How a game state becomes 444, 544 or 644 numbers depending on the seat count, the network, legal-action masking and training. Includes an interactive encoding explorer.</p></a></li>
-    <li><a class="card" href="results.html"><h3>Results</h3><p>Preliminary numbers from the verification run, and what they do and do not show.</p></a></li>
+    <li><a class="card" href="results.html"><h3>Results</h3><p>Metrics for the full heads-up robot and ten-seat human runs and the earlier robot pilot, with their caveats.</p></a></li>
     <li><a class="card" href="ethics.html"><h3>Ethics</h3><p>Misuse risk around real-money poker, data and privacy, bias in the data, and our mitigations.</p></a></li>
     <li><a class="card" href="demo.html"><h3>Demo</h3><p>A planned web demo, and the terminal play mode that exists in the repository today.</p></a></li>
     <li><a class="card" href="team.html"><h3>Team</h3><p>Team members, course details and links to the code, dataset, paper and slides.</p></a></li>
@@ -319,7 +320,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft, preliminary results</p>
+      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
     </div>
   </footer>
 </body>

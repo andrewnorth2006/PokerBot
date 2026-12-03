@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Checks website/data/pilot-results.json.
+// Checks website/data/pilot-results.json, then the full robot and human run
+// data through full-results-check.mjs.
 //
 // 1. Internal consistency: confusion matrices against per-action support,
 //    precision, recall, F1, accuracy and split counts; best_epoch against the
@@ -11,6 +12,7 @@
 //   node website/dev/results-check.mjs [report.json]
 import { readFileSync } from 'node:fs';
 import { OUTPUT, SOURCE, buildResults, readReport, serialize } from './build-results-data.mjs';
+import { runFullChecks, runStaticChecks } from './full-results-check.mjs';
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -93,6 +95,10 @@ if (report) {
   })(Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'source')), []);
   check(`all ${leaves} values equal report.json at the same path`, mismatches.length === 0, mismatches.slice(0, 5).join(', '));
 }
+
+console.log('\n== Full robot and human runs');
+runFullChecks(check);
+runStaticChecks(check);
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

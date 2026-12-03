@@ -58,10 +58,10 @@
     <h2 id="scope">2. Why this project's risk is limited, but not zero</h2>
     <p class="tag-line"><span class="tag">Documented</span></p>
     <ul>
-      <li>It imitates recorded human actions. It is not trained to win.</li>
+      <li>It imitates recorded human or robot actions. It is not trained to win.</li>
       <li>It is a 3-class action predictor with no bet-size output.</li>
       <li>The inference code returns probabilities only. It does not execute actions or connect to any poker site.</li>
-      <li>The documented accuracy is preliminary and measured on a selected population (see <a href="results.html#caveats">Results</a>).</li>
+      <li>The documented accuracies measure agreement with recorded actions and say nothing about win rate. The human accuracy comes from a selected population with no fold examples (see <a href="results.html#caveats">Results</a>).</li>
     </ul>
     <p>None of this makes the project harmless. The code could be extended, and it should not be presented as a winning strategy.</p>
   </section>
@@ -83,7 +83,7 @@
 
   <section class="panel" aria-labelledby="privacy">
     <h2 id="privacy">4. Data and privacy</h2>
-    <p><span class="tag">Documented</span> The hands come from a public research dataset (see <a href="data.html#source">Data</a>). <mark class="todo">[TODO: confirm license and anonymization of player identities in the phh-dataset collections]</mark></p>
+    <p><span class="tag">Documented</span> The hands come from a public research dataset (see <a href="data.html#source">Data</a>). <mark class="todo">[TODO: confirm license and anonymization of player identities in the phh-dataset and HandHQ collections]</mark></p>
     <p><span class="tag">Documented</span> The training pipeline does not filter labels by player name.</p>
     <p><span class="tag tag--proposal">Team proposal</span> The team should not try to identify or profile individual players from the data.</p>
   </section>
@@ -103,7 +103,7 @@
   <section class="panel span-all" aria-labelledby="transparency">
     <h2 id="transparency">7. Transparency</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>Preliminary results are labeled as preliminary. Missing information is marked with a visible <mark class="todo">[TODO]</mark> rather than guessed.</p>
+    <p>Each result is labeled with the run it comes from and its caveats; earlier runs are labeled as pilot or historical. Missing information is marked with a visible <mark class="todo">[TODO]</mark> rather than guessed.</p>
   </section>
   </div>
 </div>
@@ -112,7 +112,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft, preliminary results</p>
+      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
     </div>
   </footer>
 </body>

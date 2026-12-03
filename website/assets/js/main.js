@@ -43,6 +43,19 @@ async function load(selector, modulePath, exportName, options = {}) {
   }
 }
 
+// Like load(), but mounts the widget on every matching element (the Results
+// page has one results widget per training run).
+async function loadAll(selector, modulePath, exportName, options = {}) {
+  const els = document.querySelectorAll(selector);
+  if (!els.length) return;
+  try {
+    const mod = await import(modulePath);
+    els.forEach((el) => mod[exportName](el, { reducedMotion, ...options }));
+  } catch {
+    // Leave the static content in place if a module fails to load.
+  }
+}
+
 const hero = document.querySelector('[data-hero]');
 if (hero) {
   hero.dataset.mode = 'static';
@@ -54,5 +67,5 @@ if (hero) {
 load('[data-pipeline]', './pipeline.js', 'mountPipeline');
 load('[data-explorer]', './encoder-explorer.js', 'mountExplorer');
 load('[data-mlp]', './mlp.js', 'mountMlp');
-load('[data-split-chart]', './chart.js', 'mountSplitChart');
-load('[data-results]', './results.js', 'mountResults');
+loadAll('[data-split-chart]', './chart.js', 'mountSplitChart');
+loadAll('[data-results]', './results.js', 'mountResults');

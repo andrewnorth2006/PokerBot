@@ -7,11 +7,11 @@ Static project website for Poker AI Bot (STAT 3654, Virginia Tech, Fall 2026, Te
 Plain HTML, a shared stylesheet, a results stylesheet, and small ES modules. No build step, no framework, no external fonts, CDNs or analytics; the only third-party code is a vendored copy of three.js. All links are relative, so the site also works under a GitHub Pages project path such as `/PokerBot/`.
 
 **Core page text works without JavaScript; JavaScript adds visualizations.**
-The pilot results widget requires JavaScript to render its metrics; its no-JS
+The results widgets require JavaScript to render their metrics; each no-JS
 fallback links to the underlying JSON. Other widgets have static fallbacks.
 
-The website pages still show the historical human verification run and robot
-pilot, rather than the completed full runs. Current robot and human results,
+The website pages show the historical human verification run and robot
+pilot, and now also the completed full runs. Current robot and human results,
 including saved plots, are documented in
 [Deep Learning Implementation](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations).
 Updating repository reports does not automatically update the website.
@@ -21,14 +21,16 @@ Updating repository reports does not automatically update the website.
 | `index.html` | Overview: 3D hero, problem, interactive pipeline, key facts, related-work placeholder. The only page with the import map for three.js |
 | `data.html` | Data source, eligibility rules, splits, known-card limitation, split-size chart |
 | `methodology.html` | Preprocessing, encoding (with the encoding explorer), model, masking (with the network and softmax demo), training, evaluation, inference |
-| `results.html` | Historical human verification results and a separate interactive robot-pilot results section; caveats and remaining evaluation TODOs |
+| `results.html` | Interactive full robot and full human run results, historical human verification results and a separate interactive robot-pilot results section; caveats and remaining evaluation TODOs |
 | `ethics.html` | Ethics and responsible use |
 | `demo.html` | Placeholder for a hosted demo URL and terminal play; the local Streamlit app already exists in `app/` |
 | `team.html` | Members, course details, links |
 | `assets/style.css` | Shared styles: dark felt theme matching the web app in `app/` (one system sans font stack, mono for code), reduced motion, light print styles |
-| `assets/results.css` | Styles for the pilot results widget |
-| `assets/js/results.js` | Robot-pilot loss curves, confusion matrix, per-action metrics, and action distributions from `data/pilot-results.json` |
+| `assets/results.css` | Styles for the results widgets |
+| `assets/js/results.js` | Robot-pilot and full-run loss curves, confusion matrix, per-action metrics, and action distributions from `data/pilot-results.json` and the full-run JSON files |
 | `data/pilot-results.json` | Sanitized metrics from the pinned robot-pilot report |
+| `data/robot-full-results.json`, `data/human-full-results.json` | Sanitized metrics from the pinned full-run reports, plus a derived `coverage` block listing undefined metrics (shown as N/A) |
+| `assets/img/results/` | The full runs' `training-summary.png` chart sheets (by Andrew North), resized to 1200 px WebP. Sources: `data/training/robot-full-20261201-110818/plots/` (commit `c6e7182`) and `data/training/human-full-20261202-120412/plots/` (commit `45e9131`) |
 | `assets/favicon.svg` | Site icon |
 | `assets/js/main.js` | Entry module on every page: adds the `js` class, progress bar, scroll reveal, key-fact count-up, and loads the page widgets below with dynamic `import()` |
 | `assets/js/reveal.js` | Scroll reveal, reading-progress bar, count-up |
@@ -44,6 +46,7 @@ Updating repository reports does not automatically update the website.
 | `assets/js/chart.js` | Split-size chart (data); reads its numbers from the page's table |
 | `vendor/three/` | three.js 0.185.1 (MIT) and 11 unmodified addons from the same package, see `vendor/README.md` |
 | `dev/` | Encoder fixtures/checks plus `build-results-data.mjs` and `results-check.mjs` for pilot metrics (not loaded by the site) |
+| `dev/build-full-results-data.mjs`, `dev/full-results-check.mjs` | Builder and checks for the full-run metrics; `results-check.mjs` also runs the checks (not loaded by the site) |
 | `.nojekyll` | Tells GitHub Pages to serve files as-is |
 
 The header, nav and footer are repeated in each page. If you change one, change all seven. Navigation is plain links and never depends on JavaScript.
@@ -102,6 +105,11 @@ node website/dev/encoder-check.mjs
 # Verify the pilot metrics against their pinned source report.
 node website/dev/results-check.mjs
 
+# Rebuild the full-run data from the pinned full-run reports (only when they change).
+# results-check.mjs above also checks it, and the hand-written numbers marked
+# with data-src in the pages.
+node website/dev/build-full-results-data.mjs
+
 # Syntax check every module
 for f in website/assets/js/*.js; do node --input-type=module --check < "$f"; done
 
@@ -133,6 +141,24 @@ those labels, provenance, and coverage handling together. Human fold metrics
 require explicit no-example handling. Full-run figures currently live in the
 repository's `data/training/` folders, outside the deployed website directory.
 
+## Full-run results source
+
+`dev/build-full-results-data.mjs` reads the full-run reports from Git and writes
+`data/robot-full-results.json` and `data/human-full-results.json`:
+
+| Run | Report | Commit |
+|---|---|---|
+| Robot full | `data/training/robot-full-20261201-110818/report.json` | `4db10bf22870bccf3352c09e6e23a5d8e56e32ee` |
+| Human full | `data/training/human-full-20261202-120412/report.json` | `45e913102c8542acc3698970427567ed182c833e` |
+
+It copies values without rounding and omits absolute paths and machine-specific
+fields. It also writes a derived `coverage` block: the human run has zero fold
+labels in every split, so its fold precision, recall and F1 (stored as 0 by the
+evaluator's undefined-metric convention) are listed there and shown as N/A.
+`dev/full-results-check.mjs` (also run by `results-check.mjs`) checks both files
+against their confusion matrices, history, split counts and `report.json`, the
+split tables in `data.html`, and every page number marked with `data-src`.
+
 ## Open TODOs
 
 Missing information is marked in the pages as a highlighted `<mark class="todo">[TODO: ...]</mark>`. Find them with `rg -n 'class="todo"' website/*.html`. The counts below reflect
@@ -141,9 +167,9 @@ the current HTML, not missing work in the repository training pipeline.
 | Page | TODOs |
 |---|---:|
 | `index.html` | 1 (related work and citations) |
-| `data.html` | 4 (full-run dataset size, cache split sizes, license/anonymization, data visualizations) |
+| `data.html` | 1 (license/anonymization) |
 | `methodology.html` | 0 |
-| `results.html` | 9 (full results, metrics, loss curves, baselines, pros/cons, play evaluation, figure, conclusion, pilot play/baseline evaluation) |
+| `results.html` | 4 (baselines, pros/cons, play evaluation, conclusion) |
 | `ethics.html` | 3 (site policy citations, release/licensing decision, license/anonymization), plus one `[TODO]` shown as an example in the Transparency section |
 | `demo.html` | 2 (hosted demo URL, screenshot; the local app is already implemented) |
 | `team.html` | 8 (3 contribution percentages, roles, repo access, paper, slides, demo link) |
