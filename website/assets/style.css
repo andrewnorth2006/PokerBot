@@ -1156,3 +1156,7 @@ tfoot td, tfoot th { font-weight: 600; color: var(--text); border-top: 1px solid
   .hero-copy { max-width: none; }
   .hero h1, .hero .lede, .hero .eyebrow, .hero-status, .hero-status strong { color: #000; }
 }
+
+/* Nested lists and lists inside banners (short-copy rewrite) */
+li > ul { margin: 0.4rem 0 0; }
+.banner > ul { margin: 0 0 0.6rem; padding-left: 1.1rem; }

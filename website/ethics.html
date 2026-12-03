@@ -50,7 +50,8 @@
   <section aria-labelledby="misuse">
     <h2 id="misuse">1. Gambling and real-money misuse</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>A model that predicts poker actions could be wired into an automated player on a real-money site. Online poker sites commonly prohibit bots in their terms of service <mark class="todo">[TODO: confirm and cite specific site policies if we state them in the paper]</mark>. A bot can give its operator an unfair advantage over human opponents and can facilitate fraud or collusion.</p>
+    <p>A model that predicts poker actions could be wired into an automated player on a real-money site. A bot can give its operator an unfair advantage over human opponents and can facilitate fraud or collusion.</p>
+    <p>Online poker sites commonly prohibit bots in their terms of service <mark class="todo">[TODO: confirm and cite specific site policies if we state them in the paper]</mark>.</p>
   </section>
 
   <section aria-labelledby="scope">
@@ -62,7 +63,7 @@
       <li>The inference code returns probabilities only. It does not execute actions or connect to any poker site.</li>
       <li>The documented accuracies measure agreement with recorded actions and say nothing about win rate. The human accuracy comes from a selected population with no fold examples (see <a href="results.html#caveats">Results</a>).</li>
     </ul>
-    <p>None of this makes the project harmless. The code could be extended, and it should not be presented as a winning strategy.</p>
+    <p>The project is still not harmless: the code could be extended, and it should not be presented as a winning strategy.</p>
   </section>
 
   <section aria-labelledby="mitigations">
@@ -102,7 +103,7 @@
   <section aria-labelledby="transparency">
     <h2 id="transparency">7. Transparency</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>Each result is labeled with the run it comes from and its caveats; earlier runs are labeled as pilot or historical. Missing information is marked with a visible <mark class="todo">[TODO]</mark> rather than guessed.</p>
+    <p>Each result is labeled with its run and caveats; earlier runs are labeled pilot or historical. Missing information is marked with a visible <mark class="todo">[TODO]</mark> rather than guessed.</p>
   </section>
 </div>
   </main>

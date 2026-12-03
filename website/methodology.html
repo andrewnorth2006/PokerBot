@@ -60,8 +60,9 @@
 
   <section aria-labelledby="preprocessing">
     <h2 id="preprocessing">1. Preprocessing</h2>
-    <p>Hand histories are parsed, validated and deduplicated, then replayed action by action. A snapshot of the game is taken immediately before each decision by a player whose two hole cards are known. Two eligibility profiles share this path. Heads-up robot hands (<code>robot-headsup</code>) need exactly two players and complete recoverable holdings for both. Human hands (<code>standard</code>) need only one player's complete holding; only players with complete holdings contribute examples, but every player's actions are still replayed. Whether a hand is treated as human or robot is set by which source files are selected, not by player names.</p>
-    <p>Hands are split into train, validation and test sets by a seeded hash so that no hand spans two splits. For large corpora, <code>src/build_dataset.py</code> prepares a disk-backed cache once (compressed tensor shards, a SQLite index and a <code>manifest.json</code>), and training then streams batches from it. Cache preparation can also group hands by file or by ACPC run before splitting. The full rules are on the <a href="data.html#eligibility">Data page</a>.</p>
+    <p>Hand histories are parsed, validated and deduplicated, then replayed action by action. The pipeline takes a snapshot of the game just before each decision by a player whose two hole cards are known.</p>
+    <p>Two eligibility profiles share this path: <code>robot-headsup</code> for heads-up robot hands and <code>standard</code> for human hands. A seeded hash then assigns hands to train, validation and test sets, so no hand spans two splits. The rules for both are on the <a href="data.html#eligibility">Data page</a>.</p>
+    <p>For large corpora, <code>src/build_dataset.py</code> prepares a disk-backed cache once: compressed tensor shards, a SQLite index and a <code>manifest.json</code>. Training then streams batches from it. Cache preparation can also group hands by file or by ACPC run before splitting.</p>
   </section>
 
   <section aria-labelledby="encoding">
@@ -72,14 +73,18 @@
       <li>a <strong>legal-action mask</strong> saying which of the three actions the rules allow,</li>
       <li>the <strong>label</strong>: the action the player actually took.</li>
     </ul>
-    <p>The observed action is never part of the input. Heads-up robot data and human data use the same shared encoding functions with different player capacities (<code>max_players</code>). Every workflow keeps the last 20 actions (<code>history_length</code> = 20), so the width depends on the seat count:</p>
+    <p>The observed action is never part of the input.</p>
+
+    <h3 id="widths">Width by seat count</h3>
+    <p>Robot and human data use the same encoding functions with different player capacities (<code>max_players</code>). Every workflow keeps the last 20 actions (<code>history_length</code> = 20), so the width depends on the seat count:</p>
     <ul>
       <li><strong>444 features</strong>: heads-up robot processing (<code>train_robot.py</code>), fixed at 2 seats.</li>
-      <li><strong>544 features</strong>: a six-player human configuration (<code>--max-players 6</code>), 6 seats. 544 is a real encoder width, but the full human run is a 10-seat model with 644 features.</li>
-      <li><strong>644 features</strong>: the raw human training command (<code>train_human.py</code>), which defaults to 10 seats unless <code>--max-players 6</code> is given.</li>
+      <li><strong>544 features</strong>: a six-player human configuration (<code>--max-players 6</code>). This is a real encoder width, but the full human run does not use it.</li>
+      <li><strong>644 features</strong>: the raw human training command (<code>train_human.py</code>), which defaults to 10 seats unless <code>--max-players 6</code> is given. The full human run is a 10-seat, 644-feature model.</li>
       <li><strong>Loaded from the cache</strong>: cached training (<code>--cache</code>) restores the configuration the cache was prepared with.</li>
     </ul>
-    <p>The shared encoder and the <code>run_training</code> Python API default to six seats. Player capacity is not a filter on the exact number of players: a six-player population has to be selected from the source data separately. The vector length is</p>
+    <p>The shared encoder and the <code>run_training</code> Python API default to six seats. Player capacity does not filter on the number of players; a six-player population has to be selected from the source data separately.</p>
+    <p>The vector length is</p>
     <p><code>4 &times; 52 + 4 + 5 &times; max_players + 2 + history_length &times; (max_players + 9)</code></p>
     <p>which gives 444 for 2 seats, 544 for 6 seats and 644 for 10 seats.</p>
 
@@ -102,19 +107,21 @@
 
     <h3 id="conventions">Conventions</h3>
     <ul class="card-list">
-      <li><strong>Cards.</strong> Card index = 4 &times; rank index + suit index, with ranks ordered 2 to 9, T, J, Q, K, A and suits ordered clubs, diamonds, hearts, spades. So 2c = 0, 2s = 3 and As = 51.</li>
-      <li><strong>Known cards.</strong> A later showdown may recover the acting player's own holding for an earlier decision, because those cards were already known to that player. The robot profile requires complete recoverable holdings for both players. Human processing can generate examples when only one player's holding is recoverable; the other players' actions still contribute to the reconstructed state and history.</li>
-      <li><strong>Seats.</strong> Seats are ordered clockwise starting at the acting player. Unused seats up to <code>max_players</code> are zero-padded. A table with more than <code>max_players</code> seats is rejected, not truncated.</li>
-      <li><strong>Position.</strong> The position one-hot has <code>max_players</code> entries: 2 for robots, 6 for six-player human encoding, 10 for the human command-line default. The offset is (seat &minus; button) mod n, where n is the actual number of players.</li>
-      <li><strong>Chips.</strong> All chip amounts are divided by the hand's original big blind. No other scaling is applied.</li>
-      <li><strong>History.</strong> The slots hold the most recent <code>history_length</code> player betting actions, oldest to newest, left-padded with zero slots. Each slot has a one-hot actor, a three-class one-hot action, a four-class one-hot street, the chips added in big blinds and a presence flag of 1, so it is <code>max_players</code> + 9 values wide: 11 for heads-up robots, 15 for six-player human encoding and 19 for the ten-seat human default. Dealer events and showdown reveals do not occupy history slots. The presence flag tells a padded slot apart from a real check.</li>
-      <li><strong>Bet size.</strong> A bet/raise size target, when it is kept in the in-memory representation, is the raise-to total in big blinds. The current training loop does not use it, the disk cache does not store it, and the network has no size-prediction head. Cached examples contain float32 feature vectors, integer action labels and boolean legal-action masks.</li>
-      <li><strong>Consistency.</strong> The encoding settings accompany in-memory examples and are recorded in the cache manifest and in the saved model, so training and inference must use matching settings. When training from a prepared cache, the training command restores the cache's configuration and rejects conflicting explicit settings.</li>
-      <li><strong>Identifiers.</strong> Identifiers such as the hand ID and decision index stay outside the feature vector. In-memory examples carry them as metadata; the disk-backed workflow records hand provenance and diagnostics in SQLite and configuration details in the manifest.</li>
+      <li><strong>Cards.</strong> Card index = 4 &times; rank index + suit index. Ranks run 2 to 9, T, J, Q, K, A; suits run clubs, diamonds, hearts, spades. So 2c = 0, 2s = 3 and As = 51.</li>
+      <li><strong>Seats.</strong> Seats run clockwise from the acting player. Unused seats up to <code>max_players</code> are zero-padded. A table with more than <code>max_players</code> seats is rejected, not truncated.</li>
+      <li><strong>Position.</strong> A one-hot with <code>max_players</code> entries. The offset is (seat &minus; button) mod n, where n is the actual number of players.</li>
+      <li><strong>Chips.</strong> All chip amounts are divided by the hand's original big blind, with no other scaling.</li>
+      <li><strong>History.</strong> The slots hold the most recent <code>history_length</code> player betting actions, oldest to newest, left-padded with zero slots. Dealer events and showdown reveals take no slot.</li>
+      <li><strong>History slot.</strong> One-hot actor, three-class one-hot action, four-class one-hot street, chips added in big blinds, and a presence flag of 1. That makes <code>max_players</code> + 9 values: 11 for heads-up robots, 15 for six-player human encoding, 19 for the ten-seat human default. The presence flag tells a padded slot apart from a real check.</li>
+      <li><strong>Bet size.</strong> When kept in memory, the bet/raise size target is the raise-to total in big blinds. The current training loop does not use it, the disk cache does not store it, and the network has no size-prediction head.</li>
+      <li><strong>Cached examples.</strong> float32 feature vectors, integer action labels and boolean legal-action masks.</li>
+      <li><strong>Consistency.</strong> Encoding settings travel with in-memory examples and are recorded in the cache manifest and the saved model, so training and inference must use matching settings. Training from a prepared cache restores the cache's configuration and rejects conflicting explicit settings.</li>
+      <li><strong>Identifiers.</strong> The hand ID, decision index and similar identifiers stay outside the feature vector. In-memory examples carry them as metadata. The disk-backed workflow records hand provenance and diagnostics in SQLite and configuration details in the manifest.</li>
     </ul>
 
     <h3 id="worked-example">Worked example</h3>
-    <p>From the repository's test hand <code>FULL_HAND</code> in <code>tests/test_state_pipeline.py</code>: 3 players, big blind 100. The first decision is player 3 (the button) raising preflop to 300 holding 9d 9h. The table uses the ten-seat human default (644 features), which is also the layout the explorer below encodes.</p>
+    <p>The repository's test hand <code>FULL_HAND</code> in <code>tests/test_state_pipeline.py</code> has 3 players and a big blind of 100. In the first decision, player 3 (the button) raises preflop to 300 holding 9d 9h.</p>
+    <p>The table encodes it with the ten-seat human default (644 features), the same layout as the explorer below.</p>
     <div class="table-wrap" role="region" aria-labelledby="example-caption" tabindex="0">
       <table>
         <caption id="example-caption">Encoded first decision of the test hand (10 seats, 644 features)</caption>
@@ -133,11 +140,27 @@
         </tbody>
       </table>
     </div>
-    <p><strong>The same hand with six seats (544 features).</strong> Encoding the same fixture with six player slots and 20 history actions gives 544 features. At the first decision (p3 raising preflop to 300), the position vector is six wide, (1, 0, 0, 0, 0, 0). Seats run in actor-relative order p3, p1, p2, then three padded seats, so the stacks are (10.0, 9.5, 9.0, 0, 0, 0), the contributions are (0, 0.5, 1.0, 0, 0, 0), and the active and present blocks are both (1, 1, 1, 0, 0, 0). All 20 history slots are zero, each 15 values wide. The legal mask is (true, true, true) and the label is class 2 (<code>cbr</code>) with in-memory size target 3.0. At the flop, where p1 checks, the position vector is (0, 1, 0, 0, 0, 0) and the history is 17 zero slots followed by three 15-wide slots: p3's raise adding 3.0, p1's call adding 2.5 and p2's call adding 2.0, each with a six-wide actor one-hot. This small fixture shows how the six-seat layout pads unused seats; it is not a heads-up robot example.</p>
+    <h3 id="six-seat-example">The same hand with six seats (544 features)</h3>
+    <p>With six player slots and 20 history actions, the same fixture gives 544 features. It shows how the six-seat layout pads unused seats; it is not a heads-up robot example.</p>
+    <p>First decision (p3 raises preflop to 300):</p>
+    <ul>
+      <li>Position vector, six wide: (1, 0, 0, 0, 0, 0).</li>
+      <li>Seats in actor-relative order: p3, p1, p2, then three padded seats.</li>
+      <li>Stacks (10.0, 9.5, 9.0, 0, 0, 0) and contributions (0, 0.5, 1.0, 0, 0, 0).</li>
+      <li>Active and present blocks: both (1, 1, 1, 0, 0, 0).</li>
+      <li>History: all 20 slots zero, each 15 values wide.</li>
+      <li>Legal mask (true, true, true); label class 2 (<code>cbr</code>) with in-memory size target 3.0.</li>
+    </ul>
+    <p>At the flop, where p1 checks:</p>
+    <ul>
+      <li>Position vector: (0, 1, 0, 0, 0, 0).</li>
+      <li>History: 17 zero slots, then three 15-wide slots, each with a six-wide actor one-hot: p3's raise adding 3.0, p1's call adding 2.5 and p2's call adding 2.0.</li>
+    </ul>
 
     <h3 id="explorer">Encoding explorer</h3>
-    <p>Build a decision state and see exactly which of the 644 coordinates of the ten-seat layout it sets. The vector is computed in your browser by a JavaScript copy of the encoder that is checked value for value against the repository's Python encoder.</p>
-    <p class="widget-note"><strong>Limitation.</strong> This explorer demonstrates encoder v2 with the raw human command-line default: 10 seats and 20 history actions (644 features). It does not switch to the 2-seat heads-up robot layout (444 features, used by the full robot run) or the 6-seat human layout (544 features); the full human run uses this 644-feature layout. Stacks, current-street contributions and the action history are still not editable here and encode as zero.</p>
+    <p>Build a decision state and see which of the 644 coordinates of the ten-seat layout it sets. A JavaScript copy of the encoder computes the vector in your browser. It is checked value for value against the repository's Python encoder.</p>
+    <p class="widget-note"><strong>Limitation.</strong> The explorer shows encoder v2 with the raw human command-line default only: 10 seats, 20 history actions, 644 features. That is the full human run's layout. It does not switch to the 2-seat robot layout (444 features, used by the full robot run) or the 6-seat human layout (544).</p>
+    <p class="widget-note">Stacks, current-street contributions and the action history are not editable here and encode as zero.</p>
     <div class="explorer widget" data-explorer hidden>
       <p class="widget-note"><strong>What you can and cannot set here.</strong> Cards, street, seats, button offset, pot and amount to call. The active and present flags are 1 for the seats at the table and 0 for the padding seats, up to 10.</p>
       <div class="explorer-controls">
@@ -192,9 +215,10 @@
 
   <section aria-labelledby="model">
     <h2 id="model">3. Model</h2>
-    <p>A feedforward multilayer perceptron (MLP) in PyTorch. Robot and human models use the same configurable MLP; its input width D comes from the saved encoding configuration and is 444, 544 or 644:</p>
+    <p>A feedforward multilayer perceptron (MLP) in PyTorch. Robot and human models use the same configurable MLP. Its input width D comes from the saved encoding configuration and is 444, 544 or 644. With the default hidden widths:</p>
     <p><code>Linear(D, 256) &rarr; ReLU &rarr; Linear(256, 128) &rarr; ReLU &rarr; Linear(128, 3)</code></p>
-    <p>With the default hidden widths, the trainable parameters, including biases, number <strong>147,203</strong> with 2 seats, <strong>172,803</strong> with 6 seats and <strong>198,403</strong> with 10 seats. Hidden widths can be changed with <code>--hidden-dims</code>. The betting history is flattened into the input vector. There is no recurrent state, attention, card embedding, dropout, batch normalization or bet-size prediction head.</p>
+    <p>That gives <strong>147,203</strong> trainable parameters, including biases, with 2 seats, <strong>172,803</strong> with 6 seats and <strong>198,403</strong> with 10 seats. <code>--hidden-dims</code> changes the hidden widths; the full runs used other widths (see <a href="#training">Training</a>).</p>
+    <p>The betting history is flattened into the input vector. There is no recurrent state, attention, card embedding, dropout, batch normalization or bet-size prediction head.</p>
     <pre><code># Example: ten-seat human default (D = 644)
 644 inputs
   &rarr; Linear(644, 256) &rarr; ReLU
@@ -205,8 +229,8 @@
 
   <section aria-labelledby="masking">
     <h2 id="masking">4. Legal-action masking</h2>
-    <p>Before the softmax, the logits of illegal actions are replaced by negative infinity. Illegal actions therefore get probability exactly 0, and the legal probabilities sum to 1. The same masking is used in training, validation, testing and inference, so the network cannot override the rules of the game.</p>
-    <p>If no action is legal, inference returns <code>None</code>.</p>
+    <p>Before the softmax, the logits of illegal actions are replaced by negative infinity. Illegal actions get probability exactly 0, and the legal probabilities sum to 1.</p>
+    <p>Training, validation, testing and inference all use the same masking, so the network cannot override the rules of the game. If no action is legal, inference returns <code>None</code>.</p>
     <div class="table-wrap" role="region" aria-labelledby="mask-caption" tabindex="0">
       <table>
         <caption id="mask-caption">Illustrative example from the repository documentation</caption>
@@ -225,7 +249,7 @@
       <div class="mlp-grid">
         <figure class="mlp-net">
           <div class="mlp-net-svg"></div>
-          <figcaption>A few representative nodes per layer; the labels give the layer sizes for the ten-seat human default (644 inputs). The 2-seat and 6-seat networks differ only in the input layer (444 or 544). These are the default hidden widths; both full runs used three hidden layers (512, 256, 128). The moving dots are decoration, not real activations.</figcaption>
+          <figcaption>A few representative nodes per layer, labeled with the layer sizes for the ten-seat human default (644 inputs). The 2-seat and 6-seat networks differ only in the input layer (444 or 544). The hidden widths are the defaults; both full runs used three hidden layers (512, 256, 128). The moving dots are decoration, not real activations.</figcaption>
         </figure>
         <div class="softmax">
           <div class="softmax-rows">
@@ -262,7 +286,8 @@
 
   <section aria-labelledby="training">
     <h2 id="training">5. Training</h2>
-    <p>The loss is cross-entropy on the masked logits, with the recorded action as the label. <code>train_human.py</code> and <code>train_robot.py</code> share the same training options; the values below are the command-line defaults.</p>
+    <p>The loss is cross-entropy on the masked logits, with the recorded action as the label. <code>train_human.py</code> and <code>train_robot.py</code> share the same training options.</p>
+    <h3 id="defaults">Command-line defaults</h3>
     <dl class="kv">
       <dt>Optimizer</dt><dd>Adam, learning rate 0.001</dd>
       <dt>Batch size</dt><dd>64</dd>
@@ -273,28 +298,50 @@
       <dt>Model selection</dt><dd>the checkpoint with the lowest <strong>validation loss</strong> (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
-    <p>Both full runs (robot and human) overrode some defaults: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs on CUDA with a snapshot every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs. Their results are on the <a href="results.html">Results page</a>.</p>
+    <h3 id="full-run-settings">Full-run settings</h3>
+    <p>Both full runs (robot and human) overrode some defaults. Their results are on the <a href="results.html">Results page</a>.</p>
+    <dl class="kv">
+      <dt>Hidden layers</dt><dd><span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span></dd>
+      <dt>Batch size</dt><dd><span data-src="robot:training.batch_size" data-fmt="int">2,048</span></dd>
+      <dt>Learning rate</dt><dd><span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span></dd>
+      <dt>Epochs</dt><dd>up to <span data-src="robot:training.epochs" data-fmt="raw">20</span>, on CUDA</dd>
+      <dt>Snapshots</dt><dd>every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs</dd>
+    </dl>
+
+    <h3 id="commands">Example commands</h3>
     <p>Raw-input human training, from the repository root:</p>
     <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
   real_data/phh-dataset/data/human_hands \
   --output-dir data/training/run1 \
   --epochs 20 --batch-size 64 --learning-rate 0.001 \
   --hidden-dims 256 128 --seed 42 --skip-invalid</code></pre>
-    <p>Cached heads-up robot training on a GPU, as documented in <code>docs/TRAINING_AND_PLAY.md</code>. The cache is prepared first with <code>src/build_dataset.py</code>. Batch size 512 is that example's setting, not the default.</p>
+    <p>Cached heads-up robot training on a GPU, from <code>docs/TRAINING_AND_PLAY.md</code>. Prepare the cache first with <code>src/build_dataset.py</code>. Batch size 512 is that example's setting, not the default.</p>
     <pre><code>.venv/bin/python src/train_robot.py data/cache/robot-pilot --cache \
   --output-dir data/training/robot-pilot \
   --device cuda --batch-size 512 --num-workers 2 --epochs 20</code></pre>
 
     <h3 id="cache">Prepared caches</h3>
-    <p>For large corpora the workflow is: prepare once, stream batches into training, then load a checkpoint for terminal play or automated games. The small raw-input commands remain available. With <code>--cache</code>, the encoder layout and the dataset splits come from the cache. Raw-input training uses <code>TensorDataset</code> and <code>DataLoader</code> and shuffles rows with a seeded generator. Cached training uses <code>ShardBatches</code> and <code>cache_loaders</code> and shuffles the shard order and the rows within each shard using the seed and epoch; it does not build a global permutation of all examples. <code>--num-workers</code> defaults to 0 and is supported only with <code>--cache</code>.</p>
-    <p>Splits default to approximately 80 / 10 / 10 by hand or group count. Raw-input training uses hand-level splits for both profiles. Robot cache preparation defaults to <code>--split-by acpc-run</code> and standard/human cache preparation to <code>--split-by hand</code>. A prepared cache fixes split membership: the training seed changes initialization and shuffling, not the saved splits. Details are on the <a href="data.html#splits">Data page</a>.</p>
+    <p>For large corpora: prepare a cache once, stream batches into training, then load a checkpoint for terminal play or automated games. The small raw-input commands still work.</p>
+    <p>With <code>--cache</code>, the encoder layout and the dataset splits come from the cache. <code>--num-workers</code> defaults to 0 and works only with <code>--cache</code>.</p>
+    <ul>
+      <li>Raw-input training uses <code>TensorDataset</code> and <code>DataLoader</code> and shuffles rows with a seeded generator.</li>
+      <li>Cached training uses <code>ShardBatches</code> and <code>cache_loaders</code>. It shuffles the shard order and the rows within each shard using the seed and epoch, without a global permutation of all examples.</li>
+    </ul>
+    <p>Split rules, including cache grouping (<code>--split-by</code>), are on the <a href="data.html#splits">Data page</a>.</p>
 
     <h3 id="artifacts">Saved artifacts</h3>
     <ul class="card-list">
-      <li><strong><code>best.pt</code>.</strong> The inference checkpoint: weights, hidden widths, encoder configuration and training options, without optimizer state. It is updated whenever validation loss improves.</li>
-      <li><strong><code>report.json</code>.</strong> Split counts, training options, epoch history and validation and test metrics.</li>
+      <li><strong><code>best.pt</code>.</strong> The inference checkpoint: weights, hidden widths, encoder configuration and training options, without optimizer state. Updated whenever validation loss improves.</li>
+      <li><strong><code>report.json</code>.</strong> Split counts, training options, epoch history, and validation and test metrics.</li>
       <li><strong><code>last.pt</code>.</strong> Cached runs only. The recovery artifact for <code>--resume</code>, saved after each completed training-and-validation epoch. Keep the original <code>--save-every</code> setting when resuming.</li>
-      <li><strong><code>epoch-NNNN.pt</code>.</strong> Optional playable snapshots from <code>--save-every N</code> on either training script. The default 0 disables them; 1 writes <code>epoch-0001.pt</code>, <code>epoch-0002.pt</code> and so on after every completed epoch, and 5 writes epochs 5, 10, 15 and so on. They hold weights and inference settings, not optimizer state, and do not change which checkpoint <code>best.pt</code> holds. A run that stops between scheduled snapshots does not create an extra final snapshot. The option only changes training outputs, not cache building or the cache format.</li>
+      <li><strong><code>epoch-NNNN.pt</code>.</strong> Optional playable snapshots from <code>--save-every N</code> on either training script.
+        <ul>
+          <li>The default 0 disables them. 1 writes <code>epoch-0001.pt</code>, <code>epoch-0002.pt</code> and so on after every completed epoch; 5 writes epochs 5, 10, 15 and so on.</li>
+          <li>They hold weights and inference settings, not optimizer state, and do not change which checkpoint <code>best.pt</code> holds.</li>
+          <li>A run that stops between scheduled snapshots gets no extra final snapshot.</li>
+          <li>The option only changes training outputs, not cache building or the cache format.</li>
+        </ul>
+      </li>
     </ul>
   </section>
 
@@ -305,7 +352,7 @@
 
   <section aria-labelledby="inference">
     <h2 id="inference">7. Inference</h2>
-    <p><code>load_policy(...).predict(state)</code> returns probabilities for fold (<code>f</code>), check/call (<code>cc</code>) and bet/raise (<code>cbr</code>). It does not sample or execute an action. A separate execution layer would have to choose an action and a legal bet amount.</p>
+    <p><code>load_policy(...).predict(state)</code> returns probabilities for fold (<code>f</code>), check/call (<code>cc</code>) and bet/raise (<code>cbr</code>). It does not sample or execute an action; a separate execution layer would have to choose one and a legal bet amount.</p>
   </section>
 
   <section aria-labelledby="code">

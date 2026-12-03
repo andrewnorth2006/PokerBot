@@ -39,12 +39,17 @@
       <div class="page-head-text">
   <p class="eyebrow">Results</p>
   <h1>Results</h1>
-  <p class="lede">Two full training runs are complete: a heads-up robot model and a ten-seat human (HandHQ) model. Each model's accuracy is how often its top action matches the action recorded in held-out hands.</p>
+  <p class="lede">Test accuracy: <strong><span data-src="robot:test.accuracy" data-fmt="pct2">73.24%</span></strong> for the heads-up robot model and <strong><span data-src="human:test.accuracy" data-fmt="pct2">79.19%</span></strong> for the ten-seat human (HandHQ) model.</p>
+  <p>Accuracy is how often a model's top action matches the action recorded in held-out hands.</p>
       </div>
       <div class="page-head-aside">
   <div class="banner" role="note">
     <p class="banner-label">Caveats</p>
-    <p>Accuracy here measures imitation of recorded actions and says nothing about win rate or profit. The robot and human accuracies are not directly comparable, because the two runs differ in data, split grouping, seat capacity and action coverage. The human data has no fold examples, so its fold metrics are shown as N/A instead of 0%.</p>
+    <ul>
+      <li>Accuracy measures imitation of recorded actions. It says nothing about win rate or profit.</li>
+      <li>The robot and human accuracies are not directly comparable: the runs differ in data, split grouping, seat capacity and action coverage.</li>
+      <li>The human data has no fold examples, so its fold metrics are shown as N/A instead of 0%.</li>
+    </ul>
   </div>
       </div>
     </div>
@@ -78,14 +83,16 @@
         </tbody>
       </table>
     </div>
-    <p class="small muted">Both runs: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs with early-stopping patience <span data-src="robot:training.patience" data-fmt="raw">5</span>, seed <span data-src="robot:training.seed" data-fmt="raw">42</span>, encoder v2 with the last 20 actions of history. These settings differ from the command-line defaults. The best epoch has the lowest validation loss, and only that checkpoint is evaluated on the test split.</p>
+    <p class="small muted">Both runs: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs with early-stopping patience <span data-src="robot:training.patience" data-fmt="raw">5</span>, seed <span data-src="robot:training.seed" data-fmt="raw">42</span>, encoder v2 with the last 20 actions of history. These settings differ from the command-line defaults.</p>
+    <p class="small muted">The best epoch has the lowest validation loss. Only that checkpoint is evaluated on the test split.</p>
   </section>
 
   <section id="robot-full" class="run-section" aria-labelledby="robot-full-title" data-results data-results-src="data/robot-full-results.json" data-results-label="full robot run">
     <h2 id="robot-full-title">Full robot run</h2>
     <div class="banner pilot-banner" role="note">
       <p class="banner-label">Robot, heads-up</p>
-      <p>Heads-up (2 seats, 444 features) model trained on robot hand logs with the <code>robot-headsup</code> profile: <span data-src="robot:dataset.deduplication.unique_hands" data-fmt="int">157,255,372</span> unique hands from <span data-src="robot:dataset.source_file_count" data-fmt="int">57,180</span> source files, after removing <span data-src="robot:dataset.deduplication.duplicate_count" data-fmt="int">14,284,628</span> duplicate hands. Both players' holdings are known, so all three actions, including folds, have examples in every split.</p>
+      <p>Heads-up model (2 seats, 444 features) trained on robot hand logs with the <code>robot-headsup</code> profile: <span data-src="robot:dataset.deduplication.unique_hands" data-fmt="int">157,255,372</span> unique hands from <span data-src="robot:dataset.source_file_count" data-fmt="int">57,180</span> source files, after removing <span data-src="robot:dataset.deduplication.duplicate_count" data-fmt="int">14,284,628</span> duplicate hands.</p>
+      <p>Both players' holdings are known, so every split has examples of all three actions, including folds.</p>
       <p class="small muted pilot-source">Source: <code>data/training/robot-full-20261201-110818/report.json</code>, commit <code>4db10bf</code>.</p>
     </div>
     <p class="small muted pilot-status" data-results-status>Loading the full robot results&hellip;</p>
@@ -104,8 +111,8 @@
     <h2 id="human-full-title">Full human run (HandHQ)</h2>
     <div class="banner pilot-banner" role="note">
       <p class="banner-label">Human, ten seats</p>
-      <p>Ten-seat (644 features) model trained on HandHQ hand histories with the <code>standard</code> profile. Of <span data-src="human:dataset.deduplication.unique_hands" data-fmt="int">21,460,814</span> unique hands from <span data-src="human:dataset.source_file_count" data-fmt="int">21,633</span> source files, the training data uses the hands where an acting player's two hole cards are known; <span data-src="human:dataset.hands_without_examples" data-fmt="int">17,833,321</span> hands have no eligible decisions and <span data-src="human:dataset.skipped_hand_count" data-fmt="int">905,861</span> were skipped.</p>
-      <p>Every split has zero fold labels, so the model never saw a fold. Fold precision, recall and F1 are undefined and shown as N/A. The report stores them as 0 by convention, and that 0 was never measured.</p>
+      <p>Ten-seat model (644 features) trained on HandHQ hand histories with the <code>standard</code> profile. Of <span data-src="human:dataset.deduplication.unique_hands" data-fmt="int">21,460,814</span> unique hands from <span data-src="human:dataset.source_file_count" data-fmt="int">21,633</span> source files, it uses hands where an acting player's two hole cards are known (<a href="data.html#size-human">counts</a>).</p>
+      <p>Every split has zero fold labels, so the model never saw a fold. Fold precision, recall and F1 are undefined and shown as N/A. The report stores them as 0 by convention; that 0 was never measured.</p>
       <p class="small muted pilot-source">Source: <code>data/training/human-full-20261202-120412/report.json</code>, commit <code>45e9131</code>. The human checkpoint is not in the repository.</p>
     </div>
     <p class="small muted pilot-status" data-results-status>Loading the full human results&hellip;</p>
@@ -124,9 +131,16 @@
     <h2 id="caveats">How to read these numbers</h2>
     <ul class="card-list">
       <li>Accuracy is agreement with the recorded action in held-out hands. It says nothing about win rate, profit or strength against other players.</li>
-      <li>The human model's higher accuracy does not show that it is the stronger model. The runs differ in data (robot logs versus human HandHQ hands), split grouping (ACPC run versus single hand), seat capacity (2 versus 10) and action coverage: the human data has no folds, so that model only separates check/call from bet/raise.</li>
-      <li>The eligible human examples contain zero fold labels in every split, so the human model had nothing to learn folding from and its accuracy says nothing about folds. Training and evaluating folds needs fold examples with known cards.</li>
-      <li>Human decisions qualify only when the acting player's hole cards are known, which biases the data toward revealed hands. The human accuracy measures imitation on that selected population and does not show how the model would do with new players or sites.</li>
+      <li>The human model's higher accuracy does not show that it is the stronger model. The runs differ in:
+        <ul>
+          <li>data: robot logs versus human HandHQ hands;</li>
+          <li>split grouping: ACPC run versus single hand;</li>
+          <li>seat capacity: 2 versus 10;</li>
+          <li>action coverage: the human data has no folds, so that model only separates check/call from bet/raise.</li>
+        </ul>
+      </li>
+      <li>The eligible human examples contain zero fold labels in every split. The human model had nothing to learn folding from, and its accuracy says nothing about folds. Training and evaluating folds needs fold examples with known cards.</li>
+      <li>Human decisions qualify only when the acting player's hole cards are known, which biases the data toward revealed hands. The human accuracy measures imitation on that selected population. It does not show how the model would do with new players or sites.</li>
       <li>We have no baseline comparison yet, so we cannot say how these accuracies compare with simple rules such as always choosing check/call.</li>
     </ul>
   </section>
@@ -179,12 +193,12 @@
     <p class="small muted pilot-status" data-results-status>Loading the pilot results&hellip;</p>
     <noscript><p class="widget-note">With JavaScript on, the pilot results (accuracy, loss curve, confusion matrix and per-action metrics) appear here. The numbers are in <a href="data/pilot-results.json">data/pilot-results.json</a>.</p></noscript>
     <div class="pilot-body" data-results-body hidden></div>
-    <p class="small muted">These metrics measure how often the model's top action matches the action actually taken in held-out ACPC logs. They do not measure how well the model plays. Baselines and play evaluation are listed under <a href="#todo">Still to come</a>.</p>
+    <p class="small muted">These metrics measure how often the model's top action matches the action taken in held-out ACPC logs, not how well the model plays. Baselines and play evaluation are under <a href="#todo">Still to come</a>.</p>
   </section>
 
   <section id="verification" class="run-section" aria-labelledby="run">
     <h2 id="run">Historical human verification run</h2>
-    <p>A 3-epoch CPU run on a small human sample on November 25, 2026, to check that the pipeline works end to end. Neither full run uses it. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, in the repository.</p>
+    <p>A 3-epoch CPU run on a small human sample on November 25, 2026, to check the pipeline end to end. Neither full run uses it. Source: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, in the repository.</p>
     <div class="grid-2">
     <div class="table-wrap" role="region" aria-labelledby="run-caption" tabindex="0">
       <table>
