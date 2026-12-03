@@ -1,6 +1,6 @@
 /* Training-run results (results.html): the full robot and human runs and the
    robot pilot share these widgets. Loaded after style.css and uses its
-   tokens: felt surfaces, gold accents and the action colours. */
+   tokens: grey surfaces, the accent and the action colours. */
 
 .pilot-banner .banner-label { color: var(--gold-light); }
 .pilot-source { margin-top: 0.4rem; }
@@ -10,7 +10,8 @@
 .pilot-facts { margin: 1.5rem 0 0.5rem; }
 .pilot-facts dd strong { color: var(--text); font-weight: 600; }
 /* Full-run counts reach 11 characters (80,169,555); keep them on one line. */
-.pilot-facts dt { font-size: clamp(1.3rem, 5.2vw, 1.85rem); white-space: nowrap; }
+.pilot-facts dt { font-size: clamp(1.3rem, 5.2vw, 1.6rem); white-space: nowrap; }
+.facts.pilot-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 1.5rem 1.75rem; }
 
 /* ---------- Shared chart pieces ---------- */
 
@@ -40,7 +41,7 @@
 /* ---------- Loss curve ---------- */
 
 .pilot-plot { position: relative; }
-.pilot-svg { display: block; width: 100%; height: auto; overflow: visible; border-radius: 10px; }
+.pilot-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .pilot-svg:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .pilot-grid { stroke: var(--hairline); stroke-width: 1; }
 .pilot-axis { stroke: var(--line); stroke-width: 1.5; }
@@ -64,7 +65,7 @@
 .pilot-tip {
   position: absolute; z-index: 2; transform: translate(12px, -50%);
   display: grid; gap: 0.1rem;
-  background: #1d3a2f; color: var(--text); border: 1px solid var(--border);
+  background: var(--raised); color: var(--text); border: 1px solid var(--border);
   box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.7);
   font: 500 0.82rem var(--sans); font-variant-numeric: tabular-nums;
   padding: 0.45rem 0.65rem; border-radius: 8px; white-space: nowrap; pointer-events: none;
@@ -84,7 +85,7 @@
 .pilot-cm-corner { width: 6.5rem; }
 .pilot-cm-cell {
   background: var(--cell, var(--well)); color: var(--text);
-  border-radius: 8px; height: 4.5rem; cursor: default;
+  border-radius: 4px; height: 4.5rem; cursor: default;
   transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out), background-color 0.3s var(--ease);
 }
 .pilot-cm-table tbody tr > .pilot-cm-cell { background: var(--cell, var(--well)); }
@@ -119,7 +120,7 @@
 .run-compare td.num, .run-compare th.num { white-space: nowrap; }
 .run-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; max-width: none; }
 .run-nav li { margin: 0; }
-.run-section { margin-top: 3.5rem; }
+.run-section { margin-top: var(--section-gap); }
 .run-section .pilot-banner { margin-bottom: 1rem; }
 .run-figure { margin: 1rem 0 0; }
 .run-figure img { display: block; width: 100%; height: auto; max-width: 52rem; border-radius: var(--radius-sm); background: #fff; }
