@@ -74,6 +74,33 @@ when it does not). If the checkpoint is missing, unreadable, or its weights do n
 encoding config, the sidebar says why and the app keeps running without a model (default
 10-seat explorer, no probabilities, play off).
 
+### Model picker
+
+The sidebar's **Checkpoint** picker lists the repo's known checkpoints (Robot full, Robot pilot,
+Human full), then "Custom path or upload" (the path box and uploader above) and "No model
+(encoding only)". Only checkpoints whose file exists are offered. A missing one, currently the
+Human full weights, gets a note in the sidebar saying how to load a local copy (custom path,
+upload, or `POKERBOT_CHECKPOINT`). The picker starts on:
+
+1. the model `POKERBOT_CHECKPOINT` names: the matching known entry if it is one, otherwise
+   "Custom path or upload" with the path filled in;
+2. otherwise Robot full, if its file is present (so the app now loads it without any setup);
+3. otherwise no model.
+
+For a checkpoint loaded from a path, the sidebar also shows the test accuracy, test decision
+count and best epoch from the `report.json` next to it, only when that report's encoding config
+and best epoch match the checkpoint (an `epoch-0005.pt` beside a best-epoch-20 report shows
+none). Uploaded files have no report, so they show only what the checkpoint stores.
+
+If a model never saw a fold label, the sidebar warns that its fold probability isn't
+meaningful and a caption repeats it under every probability chart and in the play log. The app
+detects this from, in order: the matching `report.json` (`action_counts` with `f: 0` in the
+train split, or `f` in `missing_training_actions`); else the checkpoint's stored validation
+results (0 fold examples); else, if neither records fold counts, the run directory name
+`human-full-20261202-120412`. The full human run is flagged by its report. Tests:
+`ModelPickerTests` in `tests/test_app_core.py` and the picker cases in
+`tests/test_web_app_smoke.py`.
+
 ### Completed robot and human models
 
 The full robot checkpoint is

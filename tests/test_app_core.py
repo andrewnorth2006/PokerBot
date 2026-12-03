@@ -1,7 +1,9 @@
 """Demo web app helpers (app/core.py, app/table.py), independent of Streamlit."""
 
+import json
 import os
 from pathlib import Path
+import shutil
 import random
 import sys
 from tempfile import TemporaryDirectory
@@ -34,6 +36,17 @@ HU_SPOT = dict(hole_cards='As Kh', board='2c7dTh', street='flop', hero=_HU['hero
                stacks=_HU['stack'], bets=_HU['bet'], active=_HU['active'], pot=_HU['pot'], big_blind=2,
                history=_HU['history'])
 REAL_CHECKPOINT = os.environ.get('POKERBOT_CHECKPOINT', '')
+HUMAN_RUN = 'human-full-20261202-120412'
+ROBOT_FULL = ROOT / 'data/training/robot-full-20261201-110818/best.pt'
+
+
+def human_like_run(directory, run=HUMAN_RUN, epoch=19, fold_support=0):
+    """A tiny 10-seat checkpoint next to a copy of the tracked human run's report.json."""
+    run_dir = Path(directory) / run
+    run_dir.mkdir()
+    shutil.copy(ROOT / 'data/training' / HUMAN_RUN / 'report.json', run_dir / 'report.json')
+    validation = {'per_action': {'f': {'support': fold_support}, 'cc': {'support': 3}, 'cbr': {'support': 2}}}
+    return random_checkpoint(run_dir, core.DEFAULT_CONFIG, 'best.pt', epoch=epoch, validation=validation)
 
 
 def random_checkpoint(directory, config=core.DEFAULT_CONFIG, name='random.pt', **extra):
@@ -235,6 +248,92 @@ class TableStateTests(unittest.TestCase):
         self.assertEqual(state['events'][0]['text'], 'Fold')
         self.assertEqual(state['result']['winners'], [0])
         self.assertEqual(state['seats'][1]['position'], 'BTN/SB')
+
+
+class ModelPickerTests(unittest.TestCase):
+    def test_only_existing_files_are_available(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'data/training/robot-pilot').mkdir(parents=True)
+            (root / 'data/training/robot-pilot/best.pt').write_bytes(b'')
+            models = {m['key']: m for m in core.known_models(root)}
+        self.assertEqual([m['label'] for m in core.KNOWN_MODELS], ['Robot full', 'Robot pilot', 'Human full'])
+        self.assertEqual({k: m['available'] for k, m in models.items()},
+                         {'robot-full': False, 'robot-pilot': True, 'human-full': False})
+        self.assertIn("weights aren't yet", models['human-full']['missing_note'])
+
+    def test_repo_catalog_matches_the_files_on_disk(self):
+        for model in core.known_models():
+            self.assertEqual(model['available'], (ROOT / model['path']).is_file(), model['path'])
+
+    def test_initial_choice_prefers_the_environment_then_robot_full(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for model in core.KNOWN_MODELS[:2]:  # robot full and pilot present, human absent
+                (root / model['path']).parent.mkdir(parents=True)
+                (root / model['path']).write_bytes(b'')
+            models = core.known_models(root)
+            self.assertEqual(core.initial_choice(models), ('Robot full', ''))
+            pilot = str(root / 'data/training/robot-pilot/../robot-pilot/best.pt')
+            self.assertEqual(core.initial_choice(models, pilot), ('Robot pilot', ''))
+            human = str(root / core.KNOWN_MODELS[2]['path'])  # absent file: stays a custom path
+            self.assertEqual(core.initial_choice(models, human), (core.CUSTOM_CHOICE, human))
+            self.assertEqual(core.initial_choice(models, ' /x/y.pt '), (core.CUSTOM_CHOICE, '/x/y.pt'))
+            self.assertEqual(core.initial_choice(core.known_models(root / 'empty')), (core.NO_MODEL_CHOICE, ''))
+
+    def test_human_report_flags_no_fold_and_gives_test_accuracy(self):
+        with TemporaryDirectory() as directory:
+            path = human_like_run(directory, fold_support=5)  # the report.json outranks the checkpoint
+            _, info = core.load_model(path)
+            report = core.run_report(path, info)
+        self.assertEqual(report['fold_counts'], {'train': 0, 'validation': 0, 'test': 0})
+        self.assertEqual(report['missing_training_actions'], ['f'])
+        self.assertEqual(report['test']['accuracy'], 0.7918891019376539)
+        self.assertEqual(core.report_label(report), 'Test accuracy 79.19% on 1,672,022 decisions '
+                         f'(best epoch 19, from {HUMAN_RUN}/report.json)')
+        reason = core.no_fold_reason(info, report, path)
+        self.assertEqual(reason, 'its report.json records fold labels per split: train 0, validation 0, test 0.')
+        self.assertIn('Fold was never a training label', core.no_fold_warning(reason))
+
+    def test_report_for_another_checkpoint_is_ignored(self):
+        with TemporaryDirectory() as directory:
+            epoch_5 = human_like_run(directory, epoch=5)  # e.g. epoch-0005.pt beside a best-epoch-19 report
+            _, info = core.load_model(epoch_5)
+            self.assertIsNone(core.run_report(epoch_5, info))
+            heads_up = random_checkpoint(epoch_5.parent, HEADS_UP, 'hu.pt', epoch=19)
+            _, hu_info = core.load_model(heads_up)
+            self.assertIsNone(core.run_report(heads_up, hu_info))
+            self.assertIsNone(core.run_report(Path(directory) / 'nowhere' / 'best.pt', info))
+
+    def test_no_fold_from_checkpoint_validation_without_a_report(self):
+        with TemporaryDirectory() as directory:
+            _, no_fold = core.load_model(human_like_run(directory, 'other-run', fold_support=0))
+            _, folds = core.load_model(human_like_run(directory, 'third-run', fold_support=4))
+        self.assertEqual(no_fold['validation_support'], {'f': 0, 'cc': 3, 'cbr': 2})
+        self.assertIn('validation results stored in the checkpoint contain 0 fold examples',
+                      core.no_fold_reason(no_fold))
+        self.assertIsNone(core.no_fold_reason(folds))
+
+    def test_known_run_directory_is_the_last_resort(self):
+        with TemporaryDirectory() as directory:
+            run_dir = Path(directory) / HUMAN_RUN
+            run_dir.mkdir()
+            path = random_checkpoint(run_dir, core.DEFAULT_CONFIG, 'best.pt')  # no per_action, no report
+            _, info = core.load_model(path)
+            elsewhere = random_checkpoint(directory, core.DEFAULT_CONFIG, 'best.pt')
+        self.assertEqual(info['validation_support'], {})
+        self.assertIn(f'{HUMAN_RUN} run directory', core.no_fold_reason(info, None, path))
+        self.assertIsNone(core.no_fold_reason(info, None, elsewhere))
+        self.assertIsNone(core.no_fold_reason(info))
+
+    @unittest.skipUnless(ROBOT_FULL.is_file(), 'The full robot checkpoint is not in this checkout')
+    def test_robot_full_checkpoint_and_report(self):
+        _, info = core.load_model(ROBOT_FULL)
+        report = core.run_report(ROBOT_FULL, info)
+        self.assertEqual((info['features'], info['max_players'], info['epoch']), (444, 2, 20))
+        self.assertEqual(report['test']['accuracy'], 0.7323773968808982)
+        self.assertIn('Test accuracy 73.24% on 80,169,555 decisions (best epoch 20', core.report_label(report))
+        self.assertIsNone(core.no_fold_reason(info, report, ROBOT_FULL))
 
 
 if __name__ == '__main__':

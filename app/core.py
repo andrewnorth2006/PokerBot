@@ -1,6 +1,7 @@
 """Streamlit-free helpers for the demo app: build, encode, label, predict, and play."""
 
 import io
+import json
 from pathlib import Path
 
 from pokerbot.encoding.config import EncodingConfig
@@ -181,7 +182,126 @@ def load_model(source: str | Path | bytes):
                     'epoch': checkpoint.get('epoch'), 'dataset_profile': options.get('dataset_profile'),
                     'validation': {k: validation[k] for k in ('loss', 'accuracy', 'decision_count')
                                    if k in validation},
+                    'validation_support': _action_support(validation),
                     'demo_note': checkpoint.get('demo_note')}
+
+
+def _action_support(validation: dict) -> dict:
+    """Examples per action in the checkpoint's stored validation results (empty if not stored)."""
+    per_action = validation.get('per_action')
+    if not isinstance(per_action, dict):
+        return {}
+    return {action: per_action[action]['support'] for action in ACTION_ORDER
+            if isinstance(per_action.get(action), dict) and isinstance(per_action[action].get('support'), int)}
+
+
+# Model picker: checkpoints the app knows by name, relative to the repository root. Only entries whose
+# file exists are offered; a missing one gets its own note (missing_note) in the sidebar.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CUSTOM_CHOICE = 'Custom path or upload'
+NO_MODEL_CHOICE = 'No model (encoding only)'
+KNOWN_MODELS = (
+    {'key': 'robot-full', 'label': 'Robot full', 'path': 'data/training/robot-full-20261201-110818/best.pt'},
+    {'key': 'robot-pilot', 'label': 'Robot pilot', 'path': 'data/training/robot-pilot/best.pt'},
+    {'key': 'human-full', 'label': 'Human full', 'path': 'data/training/human-full-20261202-120412/best.pt',
+     'missing_note': "its report and plots are in the repo, but its weights aren't yet"},
+)
+# Runs known to have no fold labels in their training data. Used only when neither the checkpoint
+# nor a matching report.json next to it records fold counts: the human run's report.json has
+# action_counts f=0 in every split and missing_training_actions ['f'].
+NO_FOLD_RUN_DIRS = frozenset({'human-full-20261202-120412'})
+
+
+def known_models(root: Path | None = None) -> list[dict]:
+    """KNOWN_MODELS with an absolute 'file' and whether it exists ('available'); root defaults to REPO_ROOT."""
+    root = REPO_ROOT if root is None else root
+    return [{**model, 'file': Path(root) / model['path'], 'available': (Path(root) / model['path']).is_file()}
+            for model in KNOWN_MODELS]
+
+
+def initial_choice(models: list[dict], env_path: str = '') -> tuple[str, str]:
+    """(picker option, custom path) to start with.
+
+    POKERBOT_CHECKPOINT wins: a known available model if it points at one, else the custom path.
+    Without it, the full robot model if present, else no model.
+    """
+    env_path = env_path.strip()
+    if env_path:
+        target = Path(env_path).expanduser().resolve()
+        for model in models:
+            if model['available'] and model['file'].resolve() == target:
+                return model['label'], ''
+        return CUSTOM_CHOICE, env_path
+    robot_full = next((m for m in models if m['key'] == 'robot-full' and m['available']), None)
+    return (robot_full['label'], '') if robot_full else (NO_MODEL_CHOICE, '')
+
+
+def run_report(path: str | Path, info: dict) -> dict | None:
+    """Facts from the report.json next to a checkpoint file, or None.
+
+    The report is used only if its encoding config and best epoch match the loaded checkpoint, so a
+    report from another run (or another epoch's checkpoint) is never shown as this model's result.
+    """
+    report_path = Path(path).expanduser().parent / 'report.json'
+    try:
+        report = json.loads(report_path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(report, dict) or not isinstance(report.get('dataset'), dict):
+        return None
+    dataset = report['dataset']
+    if dataset.get('encoding_config') != info['encoding'] or report.get('best_epoch') != info.get('epoch'):
+        return None
+    test = report.get('test') if isinstance(report.get('test'), dict) else {}
+    splits = dataset.get('splits') if isinstance(dataset.get('splits'), dict) else {}
+    fold_counts = {}
+    for split, data in splits.items():
+        counts = data.get('action_counts') if isinstance(data, dict) else None
+        if isinstance(counts, dict) and isinstance(counts.get('f'), int):
+            fold_counts[split] = counts['f']
+    missing = dataset.get('missing_training_actions')
+    return {'file': str(report_path), 'best_epoch': report['best_epoch'],
+            'test': {k: test[k] for k in ('accuracy', 'loss', 'decision_count')
+                     if isinstance(test.get(k), (int, float)) and not isinstance(test.get(k), bool)},
+            'fold_counts': fold_counts,
+            'missing_training_actions': list(missing) if isinstance(missing, list) else []}
+
+
+def report_label(report: dict) -> str | None:
+    """'Test accuracy ...' from a matching report.json, or None if it has no test accuracy."""
+    test = report.get('test') or {}
+    if 'accuracy' not in test:
+        return None
+    parts = [f'Test accuracy {test["accuracy"]:.2%}']
+    if 'decision_count' in test:
+        parts.append(f'on {test["decision_count"]:,} decisions')
+    parts.append(f'(best epoch {report["best_epoch"]}, from {Path(report["file"]).parent.name}/report.json)')
+    return ' '.join(parts)
+
+
+def no_fold_reason(info: dict, report: dict | None = None, path: str | Path | None = None) -> str | None:
+    """Why the model never learned to fold, or None. Uses recorded data first, the run directory last."""
+    if report and (report['fold_counts'] or 'f' in report['missing_training_actions']):
+        counts = report['fold_counts']
+        if 'f' in report['missing_training_actions'] or counts.get('train') == 0:
+            shown = ', '.join(f'{split} {count:,}' for split, count in counts.items())
+            return f'its report.json records fold labels per split: {shown}.' if shown else                 "its report.json lists fold ('f') under missing_training_actions."
+        return None
+    support = (info.get('validation_support') or {})
+    if 'f' in support:
+        if support['f'] == 0:
+            return ('the validation results stored in the checkpoint contain 0 fold examples (no report.json '
+                    'with training counts was found next to it).')
+        return None
+    if path is not None and Path(path).expanduser().parent.name in NO_FOLD_RUN_DIRS:
+        return (f'neither the checkpoint nor a matching report.json records fold counts, but it is in the '
+                f'{Path(path).expanduser().parent.name} run directory, whose training data had no fold labels.')
+    return None
+
+
+def no_fold_warning(reason: str) -> str:
+    return ("Fold was never a training label for this model, so its fold probability isn't meaningful. "
+            f'Evidence: {reason}')
 
 
 def model_label(info: dict, name: str) -> str:

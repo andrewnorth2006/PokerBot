@@ -11,8 +11,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from test_app_core import (HEADS_UP, HU_SPOT, REAL_CHECKPOINT, ROOT, SPOT, Path, core, play_hands,
-                           random_checkpoint)
+from test_app_core import (HEADS_UP, HU_SPOT, HUMAN_RUN, REAL_CHECKPOINT, ROBOT_FULL, ROOT, SPOT, Path, core,
+                           human_like_run, play_hands, random_checkpoint)
 
 try:
     import charts
@@ -61,11 +61,17 @@ class StreamlitSmokeTests(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ))
         os.environ.pop('POKERBOT_CHECKPOINT', None)  # the sidebar path starts from this variable
 
+    def custom_path(self, path):
+        """Pick 'Custom path or upload' and type a checkpoint path."""
+        self.app.sidebar.radio[0].set_value(core.CUSTOM_CHOICE).run()
+        self.app.sidebar.text_input[0].set_value(str(path)).run()
+
     def metrics(self):
         return {m.label: m.value for m in self.app.metric}
 
     def test_runs_without_a_model(self):
         self.app.run()
+        self.app.sidebar.radio[0].set_value(core.NO_MODEL_CHOICE).run()
         self.assertFalse(self.app.exception)
         self.assertIn('644', [m.value for m in self.app.metric])
         self.assertTrue(any('No model loaded' in i.value for i in self.app.info))
@@ -73,7 +79,7 @@ class StreamlitSmokeTests(unittest.TestCase):
     def test_runs_with_a_model_and_plays_a_move(self):
         with TemporaryDirectory() as directory:
             self.app.run()
-            self.app.sidebar.text_input[0].set_value(str(random_checkpoint(directory))).run()
+            self.custom_path(random_checkpoint(directory))
             self.assertFalse(self.app.exception)
             self.assertEqual(len(self.app.get('plotly_chart')), 3)  # probabilities, encoding, your spot
             call = next(b for b in self.app.button if b.label in ('Check', 'Call'))
@@ -86,13 +92,13 @@ class StreamlitSmokeTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = random_checkpoint(directory, HEADS_UP, 'hu.pt', epoch=4, validation={'loss': 0.25})
             self.app.run()
-            self.app.sidebar.text_input[0].set_value(str(path)).run()
+            self.custom_path(path)
             self.assertFalse(self.app.exception)
             label = self.app.sidebar.success[0].value
             self.assertIn('hu.pt: heads-up (2 players), history 20, 444 features, encoding v2', label)
             self.assertIn('best epoch 4, validation loss 0.250', label)
             self.assertNotIn('accuracy', label)
-            self.assertIn(f'Path: {path}. Heads-up model', self.app.sidebar.caption[0].value)
+            self.assertTrue(any(f'Path: {path}. Heads-up model' in c.value for c in self.app.sidebar.caption))
             self.assertEqual({k: self.metrics()[k] for k in ('Features', 'Seat slots', 'History slots')},
                              {'Features': '444', 'Seat slots': '2', 'History slots': '20'})
             players = next(n for n in self.app.number_input if n.label == 'Players')
@@ -107,12 +113,76 @@ class StreamlitSmokeTests(unittest.TestCase):
     def test_unusable_checkpoint_falls_back_to_no_model(self):
         with TemporaryDirectory() as directory:
             self.app.run()
-            self.app.sidebar.text_input[0].set_value(str(Path(directory) / 'missing.pt')).run()
+            self.custom_path(Path(directory) / 'missing.pt')
         self.assertFalse(self.app.exception)
         self.assertIn('Checkpoint not found', self.app.sidebar.error[0].value)
         self.assertIn('keeps running without a model', self.app.sidebar.error[0].value)
         self.assertEqual(self.metrics()['Features'], '644')
         self.assertTrue(any('No model loaded' in i.value for i in self.app.info))
+
+    @unittest.skipUnless(ROBOT_FULL.is_file(), 'The full robot checkpoint is not in this checkout')
+    def test_picker_defaults_to_robot_full(self):
+        self.app.run()
+        self.assertFalse(self.app.exception)
+        radio = self.app.sidebar.radio[0]
+        self.assertEqual(radio.value, 'Robot full')
+        self.assertIn('Robot full (best.pt): heads-up (2 players), history 20, 444 features',
+                      self.app.sidebar.success[0].value)
+        captions = ' '.join(c.value for c in self.app.sidebar.caption)
+        self.assertIn('Test accuracy 73.24% on 80,169,555 decisions (best epoch 20', captions)
+        self.assertFalse(self.app.sidebar.warning)
+        self.assertEqual(self.metrics()['Seat slots'], '2')
+        self.assertEqual(len(self.app.get('plotly_chart')), 3)
+        self.assertFalse(self.app.sidebar.text_input)  # the custom path box appears only for a custom choice
+        call = next(b for b in self.app.button if b.label in ('Check', 'Call'))
+        call.click().run()
+        self.assertFalse(self.app.exception)
+
+    def test_missing_known_checkpoints_get_a_note_and_are_not_offered(self):
+        with TemporaryDirectory() as directory:
+            self.enterContext(mock.patch.object(core, 'REPO_ROOT', Path(directory)))
+            self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.sidebar.radio[0].options, [core.CUSTOM_CHOICE, core.NO_MODEL_CHOICE])
+        self.assertEqual(self.app.sidebar.radio[0].value, core.NO_MODEL_CHOICE)
+        notes = [c.value for c in self.app.sidebar.caption]
+        human = next(n for n in notes if n.startswith('**Human full**'))
+        self.assertIn("weights aren't yet", human)
+        self.assertIn('POKERBOT_CHECKPOINT', human)
+        self.assertEqual(sum(n.startswith('**Robot') for n in notes), 2)
+
+    def test_environment_path_selects_a_known_model(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            pilot = root / 'data/training/robot-pilot/best.pt'
+            pilot.parent.mkdir(parents=True)
+            random_checkpoint(pilot.parent, HEADS_UP, 'best.pt')
+            self.enterContext(mock.patch.object(core, 'REPO_ROOT', root))
+            os.environ['POKERBOT_CHECKPOINT'] = str(pilot)
+            self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.sidebar.radio[0].value, 'Robot pilot')
+        self.assertIn('Robot pilot (best.pt): heads-up', self.app.sidebar.success[0].value)
+
+    def test_human_like_model_warns_about_fold_and_flags_ten_seats(self):
+        with TemporaryDirectory() as directory:
+            path = human_like_run(directory)
+            self.app.run()
+            self.custom_path(path)
+            self.assertFalse(self.app.exception)
+            self.assertIn('up to 10 players, history 20, 644 features', self.app.sidebar.success[0].value)
+            warning = self.app.sidebar.warning[0].value
+            self.assertIn('Fold was never a training label', warning)
+            self.assertIn('train 0, validation 0, test 0', warning)
+            captions = ' '.join(c.value for c in self.app.caption)
+            self.assertIn(f'Test accuracy 79.19% on 1,672,022 decisions (best epoch 19, from {HUMAN_RUN}',
+                          ' '.join(c.value for c in self.app.sidebar.caption))
+            self.assertIn('never saw a fold label in training', captions)
+            self.assertIn('10-seat model is playing outside most of its training', captions)
+            self.assertIn("Fold was never one of its training labels", captions)
+            call = next(b for b in self.app.button if b.label in ('Check', 'Call'))
+            call.click().run()
+            self.assertFalse(self.app.exception)
 
     @unittest.skipUnless(REAL_CHECKPOINT and Path(REAL_CHECKPOINT).expanduser().is_file(),
                          'Set POKERBOT_CHECKPOINT to a real best.pt to run this test')

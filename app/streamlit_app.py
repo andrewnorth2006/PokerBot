@@ -80,11 +80,35 @@ def cards_html(cards) -> str:
                    f'{SUITS[c[1]]}</span>' for c in cards)
 
 
+def pick_model():
+    """(source, path, upload, name) from the picker; source is '' for no model."""
+    models = core.known_models()
+    available = {m['label']: m for m in models if m['available']}
+    options = [*available, core.CUSTOM_CHOICE, core.NO_MODEL_CHOICE]
+    env_path = os.environ.get('POKERBOT_CHECKPOINT', '')
+    start, custom_path = core.initial_choice(models, env_path)
+    choice = st.sidebar.radio('Checkpoint', options, index=options.index(start), key='model-choice',
+                              captions=[available[o]['path'] if o in available else '' for o in options])
+    for model in models:
+        if not model['available']:
+            st.sidebar.caption(f'**{model["label"]}** ({model["path"]}): {model.get("missing_note", "not found")}. '
+                               f'To use a local copy, choose "{core.CUSTOM_CHOICE}" and enter its path or upload '
+                               'it, or start the app with POKERBOT_CHECKPOINT=/path/to/best.pt.')
+    if choice == core.NO_MODEL_CHOICE:
+        return '', None, None, None
+    if choice in available:
+        model = available[choice]
+        return str(model['file']), str(model['file']), None, f'{choice} ({model["file"].name})'
+    path = st.sidebar.text_input('Checkpoint path (best.pt)', custom_path or env_path).strip()
+    upload = st.sidebar.file_uploader('...or upload a .pt checkpoint', type=['pt'])
+    if upload:
+        return upload.getvalue(), None, upload, upload.name
+    return path, path, None, Path(path).name
+
+
 def sidebar_model():
     st.sidebar.header('Model')
-    path = st.sidebar.text_input('Checkpoint path (best.pt)', os.environ.get('POKERBOT_CHECKPOINT', ''))
-    upload = st.sidebar.file_uploader('...or upload a .pt checkpoint', type=['pt'])
-    source = upload.getvalue() if upload else path.strip()
+    source, path, upload, name = pick_model()
     if not source:
         st.sidebar.info('No model loaded. The encoding view still works; probabilities and play need a model.')
         return None, None
@@ -93,15 +117,20 @@ def sidebar_model():
     except Exception as exc:  # show any load failure instead of crashing the demo
         st.sidebar.error(core.fallback_message(exc))
         return None, None
-    name = upload.name if upload else Path(path).name
     st.sidebar.success(core.model_label(info, name))
-    st.sidebar.caption(('Uploaded file. ' if upload else f'Path: {path.strip()}. ') + core.model_note(info))
+    st.sidebar.caption(('Uploaded file. ' if upload else f'Path: {path}. ') + core.model_note(info))
+    report = core.run_report(path, info) if path else None  # an upload has no sibling report.json
+    test = report and core.report_label(report)
+    if test:
+        st.sidebar.caption(test)
+    no_fold = core.no_fold_reason(info, report, path)
+    if no_fold:
+        st.sidebar.warning(core.no_fold_warning(no_fold))
     if info['demo_note']:
         st.sidebar.warning(info['demo_note'])
     with st.sidebar.expander('Checkpoint details'):
-        st.json(info)
-    return policy, {**info, 'name': name}
-
+        st.json({**info, 'report': report} if report else info)
+    return policy, {**info, 'name': name, 'no_fold': no_fold}
 
 SPADE = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e3b448" d="M12 2c3 3.6 9 7.4 9 12a4.6 4.6 0 0 1-7.7 '
          '3.3c.3 1.9 1.1 3.3 2.4 4.7H8.3c1.3-1.4 2.1-2.8 2.4-4.7A4.6 4.6 0 0 1 3 14c0-4.6 6-8.4 9-12z"/></svg>')
@@ -125,10 +154,16 @@ def legal_chips(mask) -> str:
                                            for a, ok in mask.items()) + '</div>'
 
 
-def probabilities_panel(probabilities, mask, policy, empty_message):
+NO_FOLD_CAPTION = ('This model never saw a fold label in training, so read the fold bar as meaningless; '
+                   'compare check/call against bet/raise only. See the sidebar for the evidence.')
+
+
+def probabilities_panel(probabilities, mask, policy, empty_message, info=None):
     if probabilities is not None:
         st.plotly_chart(charts.probability_figure(probabilities, mask), width='stretch',
                         config={'displayModeBar': False})
+        if info and info.get('no_fold'):
+            st.caption(NO_FOLD_CAPTION)
     elif policy is None:
         st.info('No model loaded: load a checkpoint in the sidebar to see action probabilities.')
     else:
@@ -162,7 +197,7 @@ def encoding_panel(result, config):
     right.dataframe(frame[frame.value != 0], hide_index=True, width='stretch')
 
 
-def decision_explorer(policy):
+def decision_explorer(policy, info=None):
     config = policy.config if policy else core.DEFAULT_CONFIG
     inputs, view = st.columns([5, 7], gap='large')
     with inputs:
@@ -206,7 +241,7 @@ def decision_explorer(policy):
         st.markdown(f'**To call:** {state.to_call:g} chips &nbsp; ' + legal_chips(result['legal_mask']),
                     unsafe_allow_html=True)
         probabilities_panel(result['probabilities'], result['legal_mask'], policy,
-                            'No legal actions selected, so the model makes no prediction.')
+                            'No legal actions selected, so the model makes no prediction.', info)
     encoding_panel(result, config)
 
 
@@ -226,7 +261,7 @@ def human_move(action, amount=None):
     ss.log.append(f'{state.street} | You: {core.describe(state, action, amount)}')
 
 
-def play_tab(policy):
+def play_tab(policy, info=None):
     if policy is None:
         st.info('No model loaded. Load a checkpoint in the sidebar to play heads-up against it.')
         return
@@ -258,7 +293,7 @@ def play_tab(policy):
                 cols[2].button('Raise', on_click=human_move, args=('cbr', int(amount)), width='stretch')
             with st.expander('What would the model do in your spot?'):
                 mask = {action: action in state.legal_actions for action in ACTION_ORDER}
-                probabilities_panel(policy.predict(state), mask, policy, 'No prediction for this spot.')
+                probabilities_panel(policy.predict(state), mask, policy, 'No prediction for this spot.', info)
         else:
             result = game.result()
             if not ss.counted:
@@ -274,7 +309,9 @@ def play_tab(policy):
         st.caption('Hand log: heads-up no-limit, blinds 1/2, stacks reset each hand, positions alternate. PokerKit '
                    "settles the hand; the bot samples its legal probabilities and uses the repo's fixed sizing. "
                    + ('The model was trained heads-up.' if policy.config.max_players == 2 else
-                      f'This {policy.config.max_players}-seat model is playing outside most of its training.'))
+                      f'This {policy.config.max_players}-seat model is playing outside most of its training.')
+                   + (" Fold was never one of its training labels, so its fold probability isn't meaningful." if info and info.get('no_fold')
+                      else ''))
         st.code('\n'.join(ss.log), language=None, wrap_lines=True)
 
 
@@ -283,6 +320,6 @@ policy, info = sidebar_model()
 header(info)
 explorer, play = st.tabs(['Decision explorer', 'Play vs bot'])
 with explorer:
-    decision_explorer(policy)
+    decision_explorer(policy, info)
 with play:
-    play_tab(policy)
+    play_tab(policy, info)
