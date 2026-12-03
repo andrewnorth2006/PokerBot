@@ -82,7 +82,7 @@
       <p class="eyebrow">STAT 3654 &middot; Virginia Tech &middot; Fall 2026 &middot; Team 1</p>
       <h1 id="hero-title">Poker AI Bot</h1>
       <p class="lede">A supervised neural network that predicts the recorded action of a poker player, in human hands or in heads-up robot hands, given only what that player can see right before acting.</p>
-      <p class="hero-status">Project status: two full training runs are complete, a heads-up robot model and a ten-seat human model. Their accuracy measures how often each model picks the recorded action, which is different from win rate. Baselines and play evaluation are still to come.</p>
+      <p class="hero-status">Status: full training runs are complete for a heads-up robot model and a ten-seat human model. Their accuracy is agreement with recorded actions, not win rate. Baselines and play evaluation are still to come.</p>
       <p class="hero-actions">
         <a class="btn btn--primary" href="#pipeline">Explore the pipeline</a>
         <a class="btn btn--ghost" href="methodology.html#explorer">Try the encoding explorer</a>
@@ -95,17 +95,17 @@
   <h2 id="problem">The problem</h2>
   <div class="split">
     <div>
-  <p>At each decision point in a hand, the model sees one player's visible information: their two hole cards, the board, stack sizes, the pot, seat positions and the betting so far. It outputs a probability for each legal action:</p>
+  <p>At each decision, the model sees what one player can see: their hole cards, the board, stacks, the pot, seat positions and the betting so far. It outputs a probability for each legal action:</p>
   <ul>
     <li><strong>fold</strong></li>
     <li><strong>check / call</strong></li>
     <li><strong>bet / raise</strong></li>
   </ul>
-  <p>The target is the action the player actually took in the recorded hand. That makes this a 3-class classification task, also called imitation learning or behavior cloning.</p>
+  <p>The target is the action the player took: 3-class classification, also called imitation learning or behavior cloning.</p>
     </div>
   <div class="callout">
     <p class="callout-title">What this model is not</p>
-    <p>It is not a reward-maximizing or game-theoretic (equilibrium) agent. There is no self-play, no regret minimization and no reward signal from winnings. It learns to imitate recorded decisions, human or robot.</p>
+    <p>It is not a reward-maximizing or game-theoretic (equilibrium) agent: no self-play, no regret minimization, no reward signal from winnings. It imitates recorded human or robot decisions.</p>
   </div>
   </div>
 </section>
@@ -204,7 +204,7 @@
       <text class="dg-step" x="36" y="547">07</text>
       <text class="dg-text" x="68" y="547">Probabilities over legal actions</text>
     </svg>
-    <figcaption>From raw hand histories to action probabilities. Steps 1 to 4 are described on the <a href="data.html">Data</a> and <a href="methodology.html#encoding">Methodology</a> pages; steps 5 to 7 under <a href="methodology.html#model">Model</a> and <a href="methodology.html#training">Training</a>.</figcaption>
+    <figcaption>From raw hand histories to action probabilities. Steps 1 to 4: <a href="data.html">Data</a> and <a href="methodology.html#encoding">Methodology</a>. Steps 5 to 7: <a href="methodology.html#model">Model</a> and <a href="methodology.html#training">Training</a>.</figcaption>
   </figure>
 
   <div class="pipe" data-pipeline hidden>
@@ -236,43 +236,45 @@
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-1" aria-labelledby="pipe-tab-1" tabindex="0">
         <p class="pipe-panel-step">Stage 1 of 7</p>
         <h3>Hand histories</h3>
-        <p>Recorded human hands from the public Poker Hand History (PHH) dataset of the University of Toronto Computer Poker Student Research Group. A separate heads-up robot workflow reads heads-up no-limit robot hands, for example ACPC <code>2p_nolimit</code> files. The parser reads raw <code>.phh</code> and <code>.phhs</code> files, plus optional prepared <code>.jsonl</code> hands.</p>
+        <p>Human hands from the public Poker Hand History (PHH) dataset of the University of Toronto Computer Poker Student Research Group. A separate robot workflow reads heads-up no-limit robot hands, such as ACPC <code>2p_nolimit</code> files.</p>
         <p><a class="arrow-link" href="data.html#source">Data: source</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-2" aria-labelledby="pipe-tab-2" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 2 of 7</p>
         <h3>Parse and deduplicate</h3>
-        <p>Betting must follow clockwise order, and logs that end with a decision still outstanding are rejected. Source hands are deduplicated before any examples are produced; conflicting copies of the same site hand stop the run.</p>
+        <p>Betting must follow clockwise order; logs that end with a decision outstanding are rejected. Source hands are deduplicated before any examples are made, and conflicting copies of the same site hand stop the run.</p>
         <p><a class="arrow-link" href="data.html#eligibility">Data: from hands to examples</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-3" aria-labelledby="pipe-tab-3" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 3 of 7</p>
         <h3>Replay into decision states</h3>
-        <p>Each hand is replayed action by action. A snapshot is taken immediately before each decision by a player whose two hole cards are known, and it holds only that player's cards plus public information.</p>
+        <p>Each hand is replayed action by action. Just before each decision by a player whose two hole cards are known, a snapshot keeps only that player's cards and public information.</p>
         <p><a class="arrow-link" href="data.html#eligibility">Data: which decisions are labeled</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-4" aria-labelledby="pipe-tab-4" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 4 of 7</p>
         <h3>Encode</h3>
-        <p>Encoder version 2 turns each snapshot into a feature vector, a separate legal-action mask and a separate label. The same encoder serves robot and human data with different seat counts: 444 values for 2-seat heads-up robots, 544 for a 6-seat human layout and 644 for the 10-seat human default, which the full human run uses. The observed action is never part of the input.</p>
+        <p>Encoder version 2 makes a feature vector plus a separate legal-action mask and label. The observed action is never an input.</p>
+        <p>Vector width: 444 for 2-seat heads-up robots, 544 for a 6-seat human layout, 644 for the 10-seat human default (used by the full human run).</p>
         <p><a class="arrow-link" href="methodology.html#explorer">Try the encoding explorer</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-5" aria-labelledby="pipe-tab-5" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 5 of 7</p>
         <h3>Multilayer perceptron</h3>
-        <p>A feedforward network: Linear(D, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3), where D is 444, 544 or 644. With the default hidden widths it has 147,203, 172,803 or 198,403 trainable parameters (2, 6 or 10 seats), and no recurrent state, attention, dropout or batch normalization.</p>
+        <p>Linear(D, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3), where D is 444, 544 or 644. With these default widths: 147,203, 172,803 or 198,403 trainable parameters (2, 6 or 10 seats). No recurrent state, attention, dropout or batch normalization.</p>
         <p><a class="arrow-link" href="methodology.html#mlp-demo">See the network and masking demo</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-6" aria-labelledby="pipe-tab-6" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 6 of 7</p>
         <h3>Validation-selected checkpoint</h3>
-        <p>Training uses Adam (learning rate 0.001), batch size 64 and early stopping after 5 epochs without improvement in validation loss. The checkpoint with the lowest validation loss is saved as <code>best.pt</code> and evaluated once on the test split.</p>
+        <p>The checkpoint with the lowest validation loss is saved as <code>best.pt</code> and evaluated once on the test split.</p>
+        <p>Defaults: Adam (learning rate 0.001), batch size 64, early stopping after 5 epochs without improvement. The full runs changed some of these.</p>
         <p><a class="arrow-link" href="methodology.html#training">Methodology: training</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-7" aria-labelledby="pipe-tab-7" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 7 of 7</p>
         <h3>Probabilities over legal actions</h3>
-        <p>Logits of illegal actions are set to negative infinity before the softmax, so those actions get probability exactly 0. <code>load_policy(...).predict(state)</code> returns probabilities only; it does not choose or execute an action.</p>
+        <p>Illegal actions' logits become negative infinity before the softmax, so their probability is exactly 0. <code>load_policy(...).predict(state)</code> returns probabilities only; it does not choose or execute an action.</p>
         <p><a class="arrow-link" href="methodology.html#masking">Methodology: legal-action masking</a></p>
       </div>
     </div>
@@ -294,7 +296,7 @@
 
 <section class="container" aria-labelledby="history">
   <h2 id="history">How the approach changed</h2>
-  <p>The team's October 18, 2026 project brief planned a counterfactual regret minimization (CFR) and self-play style approach. The current implementation replaced that plan with supervised imitation of recorded actions. The original brief is kept in the repository as <code>docs/HISTORICAL_DESIGN.md</code>.</p>
+  <p>The team's October 18, 2026 project brief planned a counterfactual regret minimization (CFR) and self-play style approach. The implementation switched to supervised imitation of recorded actions. The brief is kept as <code>docs/HISTORICAL_DESIGN.md</code>.</p>
 </section>
 
 <section class="container" aria-labelledby="related">
@@ -305,12 +307,12 @@
 <section class="container--wide" aria-labelledby="explore">
   <h2 id="explore">Explore the project</h2>
   <ul class="page-list">
-    <li><a href="data.html"><h3>Data</h3><p>The public PHH hand-history dataset, which decisions qualify as training examples, and the hand-level splits, with a chart of the split sizes.</p></a></li>
-    <li><a href="methodology.html"><h3>Methodology</h3><p>How a game state becomes 444, 544 or 644 numbers depending on the seat count, the network, legal-action masking and training. Includes an interactive encoding explorer.</p></a></li>
-    <li><a href="results.html"><h3>Results</h3><p>Metrics for the full heads-up robot and ten-seat human runs and the earlier robot pilot, with their caveats.</p></a></li>
-    <li><a href="ethics.html"><h3>Ethics</h3><p>Misuse risk around real-money poker, data and privacy, bias in the data, and our mitigations.</p></a></li>
-    <li><a href="demo.html"><h3>Demo</h3><p>A planned web demo, and the terminal play mode that exists in the repository today.</p></a></li>
-    <li><a href="team.html"><h3>Team</h3><p>Team members, course details and links to the code, dataset, paper and slides.</p></a></li>
+    <li><a href="data.html"><h3>Data</h3><p>The PHH dataset, which decisions become examples, and the splits.</p></a></li>
+    <li><a href="methodology.html"><h3>Methodology</h3><p>Encoding (444, 544 or 644 features), the network, masking and training, with an encoding explorer.</p></a></li>
+    <li><a href="results.html"><h3>Results</h3><p>Full robot and human runs and the robot pilot, with caveats.</p></a></li>
+    <li><a href="ethics.html"><h3>Ethics</h3><p>Real-money misuse, privacy, data bias and mitigations.</p></a></li>
+    <li><a href="demo.html"><h3>Demo</h3><p>A planned web demo and the existing terminal play mode.</p></a></li>
+    <li><a href="team.html"><h3>Team</h3><p>Members, course details and links.</p></a></li>
   </ul>
 </section>
   </main>
