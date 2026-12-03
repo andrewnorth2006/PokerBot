@@ -196,7 +196,9 @@ def _action_support(validation: dict) -> dict:
 
 
 # Model picker: checkpoints the app knows by name, relative to the repository root. Only entries whose
-# file exists are offered; a missing one gets its own note (missing_note) in the sidebar.
+# file exists are offered; a missing one gets its own note (missing_note) in the sidebar. Seat count,
+# history length and feature width always come from the loaded checkpoint's encoding config, never
+# from this list.
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CUSTOM_CHOICE = 'Custom path or upload'
 NO_MODEL_CHOICE = 'No model (encoding only)'
@@ -204,7 +206,7 @@ KNOWN_MODELS = (
     {'key': 'robot-full', 'label': 'Robot full', 'path': 'data/training/robot-full-20261201-110818/best.pt'},
     {'key': 'robot-pilot', 'label': 'Robot pilot', 'path': 'data/training/robot-pilot/best.pt'},
     {'key': 'human-full', 'label': 'Human full', 'path': 'data/training/human-full-20261202-120412/best.pt',
-     'missing_note': "its report and plots are in the repo, but its weights aren't yet"},
+     'missing_note': 'its report.json, results and plots are tracked in git, but its best.pt is not'},
 )
 # Runs known to have no fold labels in their training data. Used only when neither the checkpoint
 # nor a matching report.json next to it records fold counts: the human run's report.json has

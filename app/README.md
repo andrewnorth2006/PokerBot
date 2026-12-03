@@ -79,13 +79,20 @@ encoding config, the sidebar says why and the app keeps running without a model 
 The sidebar's **Checkpoint** picker lists the repo's known checkpoints (Robot full, Robot pilot,
 Human full), then "Custom path or upload" (the path box and uploader above) and "No model
 (encoding only)". Only checkpoints whose file exists are offered. A missing one, currently the
-Human full weights, gets a note in the sidebar saying how to load a local copy (custom path,
-upload, or `POKERBOT_CHECKPOINT`). The picker starts on:
+Human full `best.pt` (not in git), gets a note in the sidebar saying how to load a local copy
+(custom path, upload, or `POKERBOT_CHECKPOINT`). If that file is placed at
+`data/training/human-full-20261202-120412/best.pt`, the Human full entry becomes selectable. As
+with any checkpoint, the seat count, history length and feature count shown come from the
+checkpoint's own encoding config, not from the picker. The picker starts on:
 
 1. the model `POKERBOT_CHECKPOINT` names: the matching known entry if it is one, otherwise
    "Custom path or upload" with the path filled in;
-2. otherwise Robot full, if its file is present (so the app now loads it without any setup);
+2. otherwise Robot full, if its file is present;
 3. otherwise no model.
+
+This default supersedes the earlier statement under "Choosing a model" that the app does not
+load either robot checkpoint automatically: with the picker, Robot full loads on start when
+`POKERBOT_CHECKPOINT` is unset. Choose "No model (encoding only)" to start without one.
 
 For a checkpoint loaded from a path, the sidebar also shows the test accuracy, test decision
 count and best epoch from the `report.json` next to it, only when that report's encoding config

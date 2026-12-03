@@ -260,7 +260,7 @@ class ModelPickerTests(unittest.TestCase):
         self.assertEqual([m['label'] for m in core.KNOWN_MODELS], ['Robot full', 'Robot pilot', 'Human full'])
         self.assertEqual({k: m['available'] for k, m in models.items()},
                          {'robot-full': False, 'robot-pilot': True, 'human-full': False})
-        self.assertIn("weights aren't yet", models['human-full']['missing_note'])
+        self.assertIn('best.pt is not', models['human-full']['missing_note'])
 
     def test_repo_catalog_matches_the_files_on_disk(self):
         for model in core.known_models():

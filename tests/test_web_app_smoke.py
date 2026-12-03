@@ -13,6 +13,7 @@ from unittest import mock
 
 from test_app_core import (HEADS_UP, HU_SPOT, HUMAN_RUN, REAL_CHECKPOINT, ROBOT_FULL, ROOT, SPOT, Path, core,
                            human_like_run, play_hands, random_checkpoint)
+from pokerbot.encoding.config import EncodingConfig  # noqa: E402  (after test_app_core sets sys.path)
 
 try:
     import charts
@@ -147,9 +148,28 @@ class StreamlitSmokeTests(unittest.TestCase):
         self.assertEqual(self.app.sidebar.radio[0].value, core.NO_MODEL_CHOICE)
         notes = [c.value for c in self.app.sidebar.caption]
         human = next(n for n in notes if n.startswith('**Human full**'))
-        self.assertIn("weights aren't yet", human)
+        self.assertIn('best.pt is not', human)
         self.assertIn('POKERBOT_CHECKPOINT', human)
         self.assertEqual(sum(n.startswith('**Robot') for n in notes), 2)
+
+    def test_human_entry_reads_its_shape_from_the_checkpoint(self):
+        """A best.pt placed at the human run path is offered; seats and width come from its own config."""
+        for config, label in ((core.DEFAULT_CONFIG, 'up to 10 players, history 20, 644 features'),
+                              (EncodingConfig(max_players=3, history_length=4), 'up to 3 players, history 4, 277 features')):
+            with self.subTest(label=label), TemporaryDirectory() as directory:
+                root = Path(directory)
+                run_dir = root / 'data/training' / HUMAN_RUN
+                run_dir.mkdir(parents=True)
+                random_checkpoint(run_dir, config, 'best.pt', epoch=19)
+                with mock.patch.object(core, 'REPO_ROOT', root):
+                    self.app = self.app.__class__.from_file(str(ROOT / 'app' / 'streamlit_app.py'), default_timeout=60)
+                    self.app.run()
+                    self.assertNotIn('Human full', ' '.join(c.value for c in self.app.sidebar.caption))
+                    self.app.sidebar.radio[0].set_value('Human full').run()
+                self.assertFalse(self.app.exception)
+                self.assertIn(f'Human full (best.pt): {label}', self.app.sidebar.success[0].value)
+                self.assertEqual(self.metrics()['Seat slots'], str(config.max_players))
+                self.assertEqual(self.metrics()['Features'], str(config.feature_count))
 
     def test_environment_path_selects_a_known_model(self):
         with TemporaryDirectory() as directory:
