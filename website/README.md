@@ -7,28 +7,30 @@ Static project website for Poker AI Bot (STAT 3654, Virginia Tech, Fall 2026, Te
 Plain HTML, a shared stylesheet, a results stylesheet, and small ES modules. No build step, no framework, no external fonts, CDNs or analytics; the only third-party code is a vendored copy of three.js. All links are relative, so the site also works under a GitHub Pages project path such as `/PokerBot/`.
 
 **Core page text works without JavaScript; JavaScript adds visualizations.**
-The pilot results widget requires JavaScript to render its metrics; its no-JS
-fallback links to the underlying JSON. Other widgets have static fallbacks.
+The results widgets require JavaScript to render their charts; the Results page
+also has a static summary table of both full runs, and each widget's no-JS
+fallback links to its JSON. Other widgets have static fallbacks.
 
-The website pages still show the historical human verification run and robot
-pilot, rather than the completed full runs. Current robot and human results,
-including saved plots, are documented in
-[Deep Learning Implementation](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations).
-Updating repository reports does not automatically update the website.
+The Results page shows the completed full robot and full human (HandHQ) runs,
+the earlier robot pilot and the historical human verification run. Updating
+repository reports does not automatically update the website: rerun the
+builders below and update the hand-written numbers that the checks cover.
 
 | File | Contents |
 |---|---|
 | `index.html` | Overview: 3D hero, problem, interactive pipeline, key facts, related-work placeholder. The only page with the import map for three.js |
 | `data.html` | Data source, eligibility rules, splits, known-card limitation, split-size chart |
 | `methodology.html` | Preprocessing, encoding (with the encoding explorer), model, masking (with the network and softmax demo), training, evaluation, inference |
-| `results.html` | Historical human verification results and a separate interactive robot-pilot results section; caveats and remaining evaluation TODOs |
+| `results.html` | Static summary of both full runs, interactive sections for the full robot run, the full human run and the robot pilot, the team's chart sheets, caveats (not a win rate, not directly comparable, no human folds), the historical verification run, sources and remaining evaluation TODOs |
 | `ethics.html` | Ethics and responsible use |
 | `demo.html` | Placeholder for a hosted demo URL and terminal play; the local Streamlit app already exists in `app/` |
 | `team.html` | Members, course details, links |
 | `assets/style.css` | Shared styles: dark felt theme matching the web app in `app/` (one system sans font stack, mono for code), reduced motion, light print styles |
-| `assets/results.css` | Styles for the pilot results widget |
-| `assets/js/results.js` | Robot-pilot loss curves, confusion matrix, per-action metrics, and action distributions from `data/pilot-results.json` |
+| `assets/results.css` | Styles for the results widgets |
+| `assets/js/results.js` | One widget per `[data-results]` section, reading the JSON named in `data-results-src`: stat cards, loss and (when recorded) accuracy curves, confusion matrix, per-action metrics, action mix per split, run settings. Undefined metrics (no examples or no predictions of an action) are shown as N/A |
+| `data/robot-full-results.json`, `data/human-full-results.json` | Sanitized metrics from the pinned full-run reports, plus a derived `coverage` block listing undefined metrics |
 | `data/pilot-results.json` | Sanitized metrics from the pinned robot-pilot report |
+| `assets/img/results/` | The full runs' `training-summary.png` chart sheets (by Andrew North), resized to 1200 px WebP. Sources: `data/training/robot-full-20261201-110818/plots/` (commit `c6e7182`) and `data/training/human-full-20261202-120412/plots/` (commit `45e9131`) |
 | `assets/favicon.svg` | Site icon |
 | `assets/js/main.js` | Entry module on every page: adds the `js` class, progress bar, scroll reveal, key-fact count-up, and loads the page widgets below with dynamic `import()` |
 | `assets/js/reveal.js` | Scroll reveal, reading-progress bar, count-up |
@@ -39,11 +41,11 @@ Updating repository reports does not automatically update the website.
 | `assets/js/suits.js` | Suit glyph paths shared by the hero and the card picker |
 | `assets/js/pipeline.js` | Interactive pipeline tabs (index) |
 | `assets/js/encoder.js` | Pure JS mirror of the repo's encoder v2 (no DOM) |
-| `assets/js/encoder-explorer.js` | Encoding explorer UI (methodology), including the 644-column vector strip (it demos the 10-seat human default only) |
-| `assets/js/mlp.js` | Network diagram and masked-softmax demo (methodology) |
-| `assets/js/chart.js` | Split-size chart (data); reads its numbers from the page's table |
+| `assets/js/encoder-explorer.js` | Encoding explorer UI (methodology), including the 644-column vector strip. It demos the 10-seat layout of the full human run only; a 2-seat (444, full robot run) view would need a layout switch that rebuilds the vector, strip and seat controls, plus 2-seat fixtures, so it is not included. `encoder.js` itself takes `maxPlayers` |
+| `assets/js/mlp.js` | Network diagram and masked-softmax demo (methodology). Draws the default 644 &rarr; 256 &rarr; 128 &rarr; 3 network; the caption notes that the full runs used 512, 256, 128 |
+| `assets/js/chart.js` | Split-size charts (data, one per run); each reads its numbers from the page's table |
 | `vendor/three/` | three.js 0.185.1 (MIT) and 11 unmodified addons from the same package, see `vendor/README.md` |
-| `dev/` | Encoder fixtures/checks plus `build-results-data.mjs` and `results-check.mjs` for pilot metrics (not loaded by the site) |
+| `dev/` | Encoder fixtures/checks; `build-results-data.mjs` (pilot) and `build-full-results-data.mjs` (full runs) data builders; `results-check.mjs`, which checks the pilot and runs `full-results-check.mjs` for the full runs (not loaded by the site) |
 | `.nojekyll` | Tells GitHub Pages to serve files as-is |
 
 The header, nav and footer are repeated in each page. If you change one, change all seven. Navigation is plain links and never depends on JavaScript.
@@ -99,7 +101,11 @@ From the repository root:
 PYTHONPATH=src python3 website/dev/make-encoder-fixtures.py > website/dev/fixtures/encoder-v2-fixtures.json
 node website/dev/encoder-check.mjs
 
-# Verify the pilot metrics against their pinned source report.
+# Rebuild the full-run data from the pinned reports (only when they change).
+node website/dev/build-full-results-data.mjs
+
+# Verify the pilot and full-run metrics against their pinned source reports,
+# and the hand-written numbers in the pages against the JSON.
 node website/dev/results-check.mjs
 
 # Syntax check every module
@@ -118,20 +124,32 @@ reduced-motion passes) were run with Playwright outside the repo and described
 in the original pull request. They are historical checks, not a claim that the
 browser suite was rerun for this documentation update.
 
-## Pilot results source
+## Results data sources
 
 `dev/build-results-data.mjs` reads the robot-pilot report from pinned commit
-`8789da5bcc9dec62f08a7eaa407738e4deab0690` and writes `data/pilot-results.json`,
-omitting absolute paths and machine-specific fields. The source metadata's
-`andrew` branch name records provenance; the pinned report is also in `main`'s
-history. Run `node website/dev/build-results-data.mjs` to regenerate that pilot
-payload and `node website/dev/results-check.mjs` to check it.
+`8789da5bcc9dec62f08a7eaa407738e4deab0690` and writes `data/pilot-results.json`.
+Its labels and provenance are pilot-specific; it is not used for the full runs.
 
-Although the builder accepts a report-path argument, its provenance and page
-labels are pilot-specific. Do not substitute a full-run report without updating
-those labels, provenance, and coverage handling together. Human fold metrics
-require explicit no-example handling. Full-run figures currently live in the
-repository's `data/training/` folders, outside the deployed website directory.
+`dev/build-full-results-data.mjs` reads the full-run reports from Git and writes
+`data/robot-full-results.json` and `data/human-full-results.json`:
+
+| Run | Report | Commit |
+|---|---|---|
+| Robot full | `data/training/robot-full-20261201-110818/report.json` | `4db10bf22870bccf3352c09e6e23a5d8e56e32ee` |
+| Human full | `data/training/human-full-20261202-120412/report.json` | `45e913102c8542acc3698970427567ed182c833e` |
+
+Both builders copy values without rounding and omit absolute paths and
+machine-specific fields (device, workers, threads, torch version, cache
+manifest hash). The full-run builder also writes a derived `coverage` block:
+the human run has zero fold labels in every split, so its fold precision,
+recall and F1 (stored as 0 by the evaluator's undefined-metric convention)
+are listed there and shown as N/A, never 0%.
+
+`dev/full-results-check.mjs` (also run by `results-check.mjs`) checks each
+file against its confusion matrices, history and split counts, checks that a
+fresh build is byte-identical and every copied value equals `report.json`,
+checks the split tables in `data.html`, and checks every hand-written number
+marked `data-src="robot:..."`/`"human:..."` with a `data-fmt` in any page.
 
 ## Open TODOs
 
@@ -141,9 +159,9 @@ the current HTML, not missing work in the repository training pipeline.
 | Page | TODOs |
 |---|---:|
 | `index.html` | 1 (related work and citations) |
-| `data.html` | 4 (full-run dataset size, cache split sizes, license/anonymization, data visualizations) |
+| `data.html` | 1 (license/anonymization of the phh-dataset and HandHQ data) |
 | `methodology.html` | 0 |
-| `results.html` | 9 (full results, metrics, loss curves, baselines, pros/cons, play evaluation, figure, conclusion, pilot play/baseline evaluation) |
+| `results.html` | 4 (baselines, pros/cons, play evaluation, conclusion) |
 | `ethics.html` | 3 (site policy citations, release/licensing decision, license/anonymization), plus one `[TODO]` shown as an example in the Transparency section |
 | `demo.html` | 2 (hosted demo URL, screenshot; the local app is already implemented) |
 | `team.html` | 8 (3 contribution percentages, roles, repo access, paper, slides, demo link) |

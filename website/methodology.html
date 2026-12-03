@@ -137,7 +137,7 @@
 
     <h3 id="explorer">Encoding explorer</h3>
     <p>Build a decision state and see exactly which of the 644 coordinates of the ten-seat layout it sets. The vector is computed in your browser by a JavaScript copy of the encoder that is checked value for value against the repository's Python encoder.</p>
-    <p class="widget-note"><strong>Limitation.</strong> This explorer demonstrates encoder v2 with the raw human command-line default: 10 seats and 20 history actions (644 features). It does not switch to the 2-seat heads-up robot layout (444 features) or the 6-seat human layout (544 features). Stacks, current-street contributions and the action history are still not editable here and encode as zero.</p>
+    <p class="widget-note"><strong>Limitation.</strong> This explorer demonstrates encoder v2 with the raw human command-line default: 10 seats and 20 history actions (644 features). It does not switch to the 2-seat heads-up robot layout (444 features, used by the full robot run) or the 6-seat human layout (544 features); the full human run uses this 644-feature layout. Stacks, current-street contributions and the action history are still not editable here and encode as zero.</p>
     <div class="explorer widget" data-explorer hidden>
       <p class="widget-note"><strong>What you can and cannot set here.</strong> Cards, street, seats, button offset, pot and amount to call. The active and present flags are 1 for the seats at the table and 0 for the padding seats, up to 10.</p>
       <div class="explorer-controls">
@@ -233,7 +233,7 @@
       <div class="mlp-grid">
         <figure class="mlp-net">
           <div class="mlp-net-svg"></div>
-          <figcaption>A few representative nodes per layer; the labels give the layer sizes for the ten-seat human default (644 inputs). The 2-seat and 6-seat networks differ only in the input layer (444 or 544). The moving dots are decoration, not real activations.</figcaption>
+          <figcaption>A few representative nodes per layer; the labels give the layer sizes for the ten-seat human default (644 inputs). The 2-seat and 6-seat networks differ only in the input layer (444 or 544). These are the default hidden widths; both full runs used three hidden layers (512, 256, 128). The moving dots are decoration, not real activations.</figcaption>
         </figure>
         <div class="softmax">
           <div class="softmax-rows">
@@ -283,6 +283,7 @@
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
       <div>
+    <p><strong>Full-run settings.</strong> Both completed full runs (robot and human) changed some defaults: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs on CUDA with a snapshot every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs. Their results are on the <a href="results.html">Results page</a>.</p>
     <p>Raw-input human training, from the repository root:</p>
     <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
   real_data/phh-dataset/data/human_hands \
@@ -350,7 +351,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft, preliminary results</p>
+      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
     </div>
   </footer>
 </body>
