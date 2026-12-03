@@ -147,10 +147,10 @@ class StreamlitSmokeTests(unittest.TestCase):
         self.assertEqual(self.app.sidebar.radio[0].options, [core.CUSTOM_CHOICE, core.NO_MODEL_CHOICE])
         self.assertEqual(self.app.sidebar.radio[0].value, core.NO_MODEL_CHOICE)
         notes = [c.value for c in self.app.sidebar.caption]
-        human = next(n for n in notes if n.startswith('**Human full**'))
-        self.assertIn('best.pt is not', human)
+        human = next(n for n in notes if n.startswith('Human full ('))
+        self.assertIn('best.pt is not in git', human)
         self.assertIn('POKERBOT_CHECKPOINT', human)
-        self.assertEqual(sum(n.startswith('**Robot') for n in notes), 2)
+        self.assertEqual(sum(n.startswith('Robot ') for n in notes), 2)
 
     def test_human_entry_reads_its_shape_from_the_checkpoint(self):
         """A best.pt placed at the human run path is offered; seats and width come from its own config."""
@@ -192,14 +192,14 @@ class StreamlitSmokeTests(unittest.TestCase):
             self.assertFalse(self.app.exception)
             self.assertIn('up to 10 players, history 20, 644 features', self.app.sidebar.success[0].value)
             warning = self.app.sidebar.warning[0].value
-            self.assertIn('Fold was never a training label', warning)
+            self.assertIn('never had fold as a training label', warning)
             self.assertIn('train 0, validation 0, test 0', warning)
             captions = ' '.join(c.value for c in self.app.caption)
             self.assertIn(f'Test accuracy 79.19% on 1,672,022 decisions (best epoch 19, from {HUMAN_RUN}',
                           ' '.join(c.value for c in self.app.sidebar.caption))
-            self.assertIn('never saw a fold label in training', captions)
+            self.assertIn('had no fold examples in training, so ignore the fold bar', captions)
             self.assertIn('10-seat model is playing outside most of its training', captions)
-            self.assertIn("Fold was never one of its training labels", captions)
+            self.assertIn('so ignore its fold probability', captions)
             call = next(b for b in self.app.button if b.label in ('Check', 'Call'))
             call.click().run()
             self.assertFalse(self.app.exception)

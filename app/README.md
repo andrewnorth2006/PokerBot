@@ -76,37 +76,41 @@ encoding config, the sidebar says why and the app keeps running without a model 
 
 ### Model picker
 
-The sidebar's **Checkpoint** picker lists the repo's known checkpoints (Robot full, Robot pilot,
-Human full), then "Custom path or upload" (the path box and uploader above) and "No model
-(encoding only)". Only checkpoints whose file exists are offered. A missing one, currently the
-Human full `best.pt` (not in git), gets a note in the sidebar saying how to load a local copy
-(custom path, upload, or `POKERBOT_CHECKPOINT`). If that file is placed at
-`data/training/human-full-20261202-120412/best.pt`, the Human full entry becomes selectable. As
-with any checkpoint, the seat count, history length and feature count shown come from the
-checkpoint's own encoding config, not from the picker. The picker starts on:
+The sidebar's "Checkpoint" picker lists the repo's checkpoints (Robot full, Robot pilot, Human
+full), then "Custom path or upload" (the path box and uploader described above) and "No model
+(encoding only)". A checkpoint appears only if its file exists. The Human full `best.pt` is not in
+git, so the sidebar shows a note in its place with three ways to load a copy: a custom
+path, an upload, or `POKERBOT_CHECKPOINT`. Put the file at
+`data/training/human-full-20261202-120412/best.pt` and Human full becomes selectable. The seat
+count, history length and feature count the sidebar shows always come from the loaded
+checkpoint's own encoding config.
 
-1. the model `POKERBOT_CHECKPOINT` names: the matching known entry if it is one, otherwise
-   "Custom path or upload" with the path filled in;
+The picker starts on:
+
+1. the model `POKERBOT_CHECKPOINT` names: its known entry if it is one, otherwise "Custom path
+   or upload" with the path filled in;
 2. otherwise Robot full, if its file is present;
 3. otherwise no model.
 
-This default supersedes the earlier statement under "Choosing a model" that the app does not
-load either robot checkpoint automatically: with the picker, Robot full loads on start when
-`POKERBOT_CHECKPOINT` is unset. Choose "No model (encoding only)" to start without one.
+So with `POKERBOT_CHECKPOINT` unset, Robot full now loads on start, which changes the earlier
+line under "Choosing a model" that the app does not load either robot checkpoint
+automatically. Pick "No model (encoding only)" to start without one.
 
-For a checkpoint loaded from a path, the sidebar also shows the test accuracy, test decision
-count and best epoch from the `report.json` next to it, only when that report's encoding config
-and best epoch match the checkpoint (an `epoch-0005.pt` beside a best-epoch-20 report shows
-none). Uploaded files have no report, so they show only what the checkpoint stores.
+For a checkpoint loaded from a path, the sidebar adds the test accuracy, test decision count and
+best epoch from the `report.json` in the same folder. It shows them only when the report's
+encoding config and best epoch match the checkpoint, so an `epoch-0005.pt` next to a
+best-epoch-20 report shows none. An upload has no report and shows only what the checkpoint
+stores.
 
-If a model never saw a fold label, the sidebar warns that its fold probability isn't
-meaningful and a caption repeats it under every probability chart and in the play log. The app
-detects this from, in order: the matching `report.json` (`action_counts` with `f: 0` in the
-train split, or `f` in `missing_training_actions`); else the checkpoint's stored validation
-results (0 fold examples); else, if neither records fold counts, the run directory name
-`human-full-20261202-120412`. The full human run is flagged by its report. Tests:
-`ModelPickerTests` in `tests/test_app_core.py` and the picker cases in
-`tests/test_web_app_smoke.py`.
+When a model had no fold examples in training, the sidebar warns that its fold probability
+means nothing, and a caption says the same under every probability chart and in the play log.
+The app checks three sources in order and uses the first one that applies: the
+matching `report.json` (`f: 0` in the train split's `action_counts`, or `f` in
+`missing_training_actions`), then the validation results saved in the checkpoint (0 fold
+examples), then, if neither records fold counts, the run directory name
+`human-full-20261202-120412`. The full human run is
+caught by its report. `ModelPickerTests` in `tests/test_app_core.py` and the picker cases in
+`tests/test_web_app_smoke.py` cover all of this.
 
 ### Completed robot and human models
 

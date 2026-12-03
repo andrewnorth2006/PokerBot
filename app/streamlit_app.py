@@ -91,9 +91,9 @@ def pick_model():
                               captions=[available[o]['path'] if o in available else '' for o in options])
     for model in models:
         if not model['available']:
-            st.sidebar.caption(f'**{model["label"]}** ({model["path"]}): {model.get("missing_note", "not found")}. '
-                               f'To use a local copy, choose "{core.CUSTOM_CHOICE}" and enter its path or upload '
-                               'it, or start the app with POKERBOT_CHECKPOINT=/path/to/best.pt.')
+            st.sidebar.caption(f'{model["label"]} ({model["path"]}): {model.get("missing_note", "not found")}. '
+                               f'If you have a copy, pick "{core.CUSTOM_CHOICE}" and enter its path or upload it, '
+                               'or start the app with POKERBOT_CHECKPOINT=/path/to/best.pt.')
     if choice == core.NO_MODEL_CHOICE:
         return '', None, None, None
     if choice in available:
@@ -154,8 +154,8 @@ def legal_chips(mask) -> str:
                                            for a, ok in mask.items()) + '</div>'
 
 
-NO_FOLD_CAPTION = ('This model never saw a fold label in training, so read the fold bar as meaningless; '
-                   'compare check/call against bet/raise only. See the sidebar for the evidence.')
+NO_FOLD_CAPTION = ('This model had no fold examples in training, so ignore the fold bar and compare only '
+                   'check/call with bet/raise. The sidebar says where that comes from.')
 
 
 def probabilities_panel(probabilities, mask, policy, empty_message, info=None):
@@ -310,7 +310,7 @@ def play_tab(policy, info=None):
                    "settles the hand; the bot samples its legal probabilities and uses the repo's fixed sizing. "
                    + ('The model was trained heads-up.' if policy.config.max_players == 2 else
                       f'This {policy.config.max_players}-seat model is playing outside most of its training.')
-                   + (" Fold was never one of its training labels, so its fold probability isn't meaningful." if info and info.get('no_fold')
+                   + (" It had no fold examples in training, so ignore its fold probability." if info and info.get('no_fold')
                       else ''))
         st.code('\n'.join(ss.log), language=None, wrap_lines=True)
 

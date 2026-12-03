@@ -260,7 +260,7 @@ class ModelPickerTests(unittest.TestCase):
         self.assertEqual([m['label'] for m in core.KNOWN_MODELS], ['Robot full', 'Robot pilot', 'Human full'])
         self.assertEqual({k: m['available'] for k, m in models.items()},
                          {'robot-full': False, 'robot-pilot': True, 'human-full': False})
-        self.assertIn('best.pt is not', models['human-full']['missing_note'])
+        self.assertIn('best.pt is not in git', models['human-full']['missing_note'])
 
     def test_repo_catalog_matches_the_files_on_disk(self):
         for model in core.known_models():
@@ -292,8 +292,8 @@ class ModelPickerTests(unittest.TestCase):
         self.assertEqual(core.report_label(report), 'Test accuracy 79.19% on 1,672,022 decisions '
                          f'(best epoch 19, from {HUMAN_RUN}/report.json)')
         reason = core.no_fold_reason(info, report, path)
-        self.assertEqual(reason, 'its report.json records fold labels per split: train 0, validation 0, test 0.')
-        self.assertIn('Fold was never a training label', core.no_fold_warning(reason))
+        self.assertEqual(reason, 'its report.json counts these fold labels per split: train 0, validation 0, test 0.')
+        self.assertIn('never had fold as a training label', core.no_fold_warning(reason))
 
     def test_report_for_another_checkpoint_is_ignored(self):
         with TemporaryDirectory() as directory:
@@ -310,7 +310,7 @@ class ModelPickerTests(unittest.TestCase):
             _, no_fold = core.load_model(human_like_run(directory, 'other-run', fold_support=0))
             _, folds = core.load_model(human_like_run(directory, 'third-run', fold_support=4))
         self.assertEqual(no_fold['validation_support'], {'f': 0, 'cc': 3, 'cbr': 2})
-        self.assertIn('validation results stored in the checkpoint contain 0 fold examples',
+        self.assertIn('validation results saved in the checkpoint have 0 fold examples',
                       core.no_fold_reason(no_fold))
         self.assertIsNone(core.no_fold_reason(folds))
 

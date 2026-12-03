@@ -206,7 +206,7 @@ KNOWN_MODELS = (
     {'key': 'robot-full', 'label': 'Robot full', 'path': 'data/training/robot-full-20261201-110818/best.pt'},
     {'key': 'robot-pilot', 'label': 'Robot pilot', 'path': 'data/training/robot-pilot/best.pt'},
     {'key': 'human-full', 'label': 'Human full', 'path': 'data/training/human-full-20261202-120412/best.pt',
-     'missing_note': 'its report.json, results and plots are tracked in git, but its best.pt is not'},
+     'missing_note': 'best.pt is not in git; only its report.json, results and plots are'},
 )
 # Runs known to have no fold labels in their training data. Used only when neither the checkpoint
 # nor a matching report.json next to it records fold counts: the human run's report.json has
@@ -287,23 +287,25 @@ def no_fold_reason(info: dict, report: dict | None = None, path: str | Path | No
         counts = report['fold_counts']
         if 'f' in report['missing_training_actions'] or counts.get('train') == 0:
             shown = ', '.join(f'{split} {count:,}' for split, count in counts.items())
-            return f'its report.json records fold labels per split: {shown}.' if shown else                 "its report.json lists fold ('f') under missing_training_actions."
+            if shown:
+                return f'its report.json counts these fold labels per split: {shown}.'
+            return "its report.json lists fold ('f') under missing_training_actions."
         return None
     support = (info.get('validation_support') or {})
     if 'f' in support:
         if support['f'] == 0:
-            return ('the validation results stored in the checkpoint contain 0 fold examples (no report.json '
-                    'with training counts was found next to it).')
+            return ('the validation results saved in the checkpoint have 0 fold examples. No report.json '
+                    'with training counts sits next to it.')
         return None
     if path is not None and Path(path).expanduser().parent.name in NO_FOLD_RUN_DIRS:
-        return (f'neither the checkpoint nor a matching report.json records fold counts, but it is in the '
-                f'{Path(path).expanduser().parent.name} run directory, whose training data had no fold labels.')
+        return (f'it sits in the {Path(path).expanduser().parent.name} run directory, whose training data had '
+                'no fold labels. Neither the checkpoint nor a matching report.json records fold counts.')
     return None
 
 
 def no_fold_warning(reason: str) -> str:
-    return ("Fold was never a training label for this model, so its fold probability isn't meaningful. "
-            f'Evidence: {reason}')
+    return ('This model never had fold as a training label, so its fold probability means nothing. '
+            f'Source: {reason}')
 
 
 def model_label(info: dict, name: str) -> str:
