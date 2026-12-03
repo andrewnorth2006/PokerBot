@@ -38,10 +38,10 @@
       <div class="page-head-text">
   <p class="eyebrow">Ethics</p>
   <h1>Ethics and responsible use</h1>
-  <p class="lede">A model that predicts poker actions touches on gambling, fairness to other players, and the privacy of the people whose hands it learns from. These are the team's considerations.</p>
+  <p class="lede">Predicting poker actions raises questions of gambling, fairness to other players, and the privacy of players in the data.</p>
       </div>
       <div class="page-head-aside">
-  <p class="small callout">Each point is tagged: <span class="tag">Documented</span> means it is stated in or directly checkable from the repository; <span class="tag tag--proposal">Team proposal</span> means it is a position or recommendation of the team that the code does not enforce.</p>
+  <p class="small callout"><span class="tag">Documented</span> stated in or checkable from the repository. <span class="tag tag--proposal">Team proposal</span> the team's position or recommendation, not enforced by the code.</p>
       </div>
     </div>
   </header>
@@ -50,60 +50,59 @@
   <section aria-labelledby="misuse">
     <h2 id="misuse">1. Gambling and real-money misuse</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>A model that predicts poker actions could be wired into an automated player on a real-money site. A bot can give its operator an unfair advantage over human opponents and can facilitate fraud or collusion.</p>
+    <p>A poker action model could drive an automated player on a real-money site, giving its operator an unfair advantage over human opponents and facilitating fraud or collusion.</p>
     <p>Online poker sites commonly prohibit bots in their terms of service <mark class="todo">[TODO: confirm and cite specific site policies if we state them in the paper]</mark>.</p>
   </section>
 
   <section aria-labelledby="scope">
-    <h2 id="scope">2. Why this project's risk is limited, but not zero</h2>
+    <h2 id="scope">2. Why the risk is limited, but not zero</h2>
     <p class="tag-line"><span class="tag">Documented</span></p>
     <ul>
-      <li>It imitates recorded human or robot actions. It is not trained to win.</li>
-      <li>It is a 3-class action predictor with no bet-size output.</li>
-      <li>The inference code returns probabilities only. It does not execute actions or connect to any poker site.</li>
-      <li>The documented accuracies measure agreement with recorded actions and say nothing about win rate. The human accuracy comes from a selected population with no fold examples (see <a href="results.html#caveats">Results</a>).</li>
+      <li>It imitates recorded human or robot actions and is not trained to win.</li>
+      <li>It predicts 3 action classes, with no bet-size output.</li>
+      <li>Inference returns probabilities only; it executes no actions and connects to no poker site.</li>
+      <li>The accuracies measure agreement with recorded actions, not win rate; the human one comes from a selected population with no fold examples (<a href="results.html#caveats">Results</a>).</li>
     </ul>
-    <p>The project is still not harmless: the code could be extended, and it should not be presented as a winning strategy.</p>
+    <p>It is still not harmless: the code could be extended, and it should not be presented as a winning strategy.</p>
   </section>
 
   <section aria-labelledby="mitigations">
     <h2 id="mitigations">3. Mitigations</h2>
     <ul>
-      <li><span class="tag">Documented</span> The code only plays in a local PokerKit-based environment and terminal game (<code>src/pokerbot/play/</code>, <code>src/play.py</code>). There is no integration with real-money sites.</li>
-      <li><span class="tag">Documented</span> There is no bet-sizing head.</li>
-      <li><span class="tag">Documented</span> The repository documentation states the data and evaluation limitations.</li>
+      <li><span class="tag">Documented</span> The code only plays in a local PokerKit-based environment and terminal game (<code>src/pokerbot/play/</code>, <code>src/play.py</code>), with no integration with real-money sites and no bet-sizing head.</li>
+      <li><span class="tag">Documented</span> Repository docs state the data and evaluation limitations.</li>
       <li><span class="tag tag--proposal">Team proposal</span> The project is framed as research and education.</li>
       <li><span class="tag tag--proposal">Team proposal</span> Nothing is released as a ready-to-use poker bot. <mark class="todo">[TODO: team to confirm release/licensing decision for the code]</mark></li>
     </ul>
     <div class="callout">
       <p class="callout-title">Our recommendation <span class="tag tag--proposal">Team proposal</span></p>
-      <p>Do not use this model with real money, or against real players without telling them. Follow the rules of any site or game you play on.</p>
+      <p>Do not use this model with real money, or against real players without telling them. Follow the rules of any site or game.</p>
     </div>
   </section>
 
   <section aria-labelledby="privacy">
     <h2 id="privacy">4. Data and privacy</h2>
-    <p><span class="tag">Documented</span> The hands come from a public research dataset (see <a href="data.html#source">Data</a>). <mark class="todo">[TODO: confirm license and anonymization of player identities in the phh-dataset and HandHQ collections]</mark></p>
+    <p><span class="tag">Documented</span> The hands come from a public research dataset (<a href="data.html#source">Data</a>). <mark class="todo">[TODO: confirm license and anonymization of player identities in the phh-dataset and HandHQ collections]</mark></p>
     <p><span class="tag">Documented</span> The training pipeline does not filter labels by player name.</p>
-    <p><span class="tag tag--proposal">Team proposal</span> The team should not try to identify or profile individual players from the data.</p>
+    <p><span class="tag tag--proposal">Team proposal</span> The team should not try to identify or profile individual players.</p>
   </section>
 
   <section aria-labelledby="bias">
     <h2 id="bias">5. Bias in the data</h2>
     <p class="tag-line"><span class="tag">Documented</span></p>
-    <p>Only decisions with known hole cards qualify, which skews the data toward players whose hands are revealed (see the <a href="data.html">Data page</a>). We make no claims about how players in general behave.</p>
+    <p>Only decisions with known hole cards qualify, skewing the data toward players whose hands are revealed (see <a href="data.html">Data</a>). We make no claims about how players in general behave.</p>
   </section>
 
   <section aria-labelledby="gambling">
     <h2 id="gambling">6. Responsible gambling</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>Poker involves real financial risk and the risk of addiction. Nothing on this site or in the project is gambling advice.</p>
+    <p>Poker carries financial and addiction risk. Nothing in this project is gambling advice.</p>
   </section>
 
   <section aria-labelledby="transparency">
     <h2 id="transparency">7. Transparency</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>Each result is labeled with its run and caveats; earlier runs are labeled pilot or historical. Missing information is marked with a visible <mark class="todo">[TODO]</mark> rather than guessed.</p>
+    <p>Each result names its run and caveats; earlier runs are labeled pilot or historical. Missing information gets a visible <mark class="todo">[TODO]</mark> rather than a guess.</p>
   </section>
 </div>
   </main>
