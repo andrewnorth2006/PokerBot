@@ -75,7 +75,7 @@
     <p>The observed action is never part of the input. Heads-up robot data and human data use the same shared encoding functions with different player capacities (<code>max_players</code>). Every workflow keeps the last 20 actions (<code>history_length</code> = 20), so the width depends on the seat count:</p>
     <ul>
       <li><strong>444 features</strong>: heads-up robot processing (<code>train_robot.py</code>), fixed at 2 seats.</li>
-      <li><strong>544 features</strong>: a six-player human configuration (<code>--max-players 6</code>), 6 seats.</li>
+      <li><strong>544 features</strong>: a six-player human configuration (<code>--max-players 6</code>), 6 seats. This is a valid encoder width, but the full human run does not use it; that model is 10-seat (644 features).</li>
       <li><strong>644 features</strong>: the raw human training command (<code>train_human.py</code>), which defaults to 10 seats unless <code>--max-players 6</code> is given.</li>
       <li><strong>Loaded from the cache</strong>: cached training (<code>--cache</code>) restores the configuration the cache was prepared with.</li>
     </ul>
