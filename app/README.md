@@ -55,9 +55,9 @@ adds `src` to the import path itself, so `PYTHONPATH=src` is optional.
 
 ## Choosing a model
 
-The full robot checkpoint and earlier robot pilot checkpoint are committed on
-`main`. The app does not load either automatically. Choose a model by one of
-these methods:
+The full robot, full human, and earlier robot pilot checkpoints are committed on
+`main`. The app loads Robot full by default when available. Choose another model
+from the sidebar picker, or use one of these methods:
 
 - set `POKERBOT_CHECKPOINT=/path/to/best.pt` before starting the app (prefills the sidebar path),
 - type a path in the sidebar, or
@@ -78,10 +78,10 @@ encoding config, the sidebar says why and the app keeps running without a model 
 
 The sidebar's "Checkpoint" picker lists the repo's checkpoints (Robot full, Robot pilot, Human
 full), then "Custom path or upload" (the path box and uploader described above) and "No model
-(encoding only)". A checkpoint appears only if its file exists. The Human full `best.pt` is not in
-git, so the sidebar shows a note in its place with three ways to load a copy: a custom
-path, an upload, or `POKERBOT_CHECKPOINT`. Put the file at
-`data/training/human-full-20261202-120412/best.pt` and Human full becomes selectable. The seat
+(encoding only)". A checkpoint appears only if its file exists. The Human full `best.pt` is
+tracked at `data/training/human-full-20261202-120412/best.pt`, so Human full is selectable
+in a fresh clone. If your checkpoint is elsewhere, use a custom path, an upload, or
+`POKERBOT_CHECKPOINT`. The seat
 count, history length and feature count the sidebar shows always come from the loaded
 checkpoint's own encoding config.
 
@@ -92,9 +92,8 @@ The picker starts on:
 2. otherwise Robot full, if its file is present;
 3. otherwise no model.
 
-So with `POKERBOT_CHECKPOINT` unset, Robot full now loads on start, which changes the earlier
-line under "Choosing a model" that the app does not load either robot checkpoint
-automatically. Pick "No model (encoding only)" to start without one.
+With `POKERBOT_CHECKPOINT` unset, Robot full loads on start when available.
+Pick "No model (encoding only)" to start without one.
 
 For a checkpoint loaded from a path, the sidebar adds the test accuracy, test decision count and
 best epoch from the `report.json` in the same folder. It shows them only when the report's
@@ -126,11 +125,11 @@ POKERBOT_CHECKPOINT=data/training/robot-full-20261201-110818/best.pt \
 The earlier pilot remains at `data/training/robot-pilot/best.pt`. No branch
 checkout is required. Both models set the explorer to two players.
 
-The full human run's local checkpoint is
+The full human run's checkpoint is
 `data/training/human-full-20261202-120412/best.pt` (ten-seat capacity, 644 features,
-selected epoch 19). Its report and plots are tracked, but its checkpoints are
-currently local; a fresh clone does not contain those weights. Set
-`POKERBOT_CHECKPOINT` to your copy or upload it. The human run has no fold examples
+selected epoch 19). Its report, plots, and checkpoints are tracked. Select
+Human full in the sidebar, set `POKERBOT_CHECKPOINT` to your copy, or upload it.
+The human run has no fold examples
 in any split, so its reported accuracy does not evaluate folding. See
 [completed run results](../DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations).
 

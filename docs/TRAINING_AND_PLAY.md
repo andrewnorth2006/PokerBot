@@ -363,7 +363,7 @@ outputs of the trainer.
 The [robot charts](../data/training/robot-full-20261201-110818/plots/training-summary.png)
 and [human charts](../data/training/human-full-20261202-120412/plots/training-summary.png)
 include loss, accuracy, confusion matrix, precision/recall/F1, per-action F1 across
-epochs, and action distributions. The human plot directory also contains six
+epochs, and action distributions. Each run's plot directory also contains six
 separate PNGs. Fold metrics without examples are shown as not evaluated.
 
 To regenerate the saved artifacts from the repository root:
@@ -386,11 +386,20 @@ review files before committing, particularly large checkpoints.
 
 ## 4. Play against a checkpoint
 
-Install the optional game dependency in the same environment:
+Run commands from the repository root. Install the optional game dependency in
+the same environment for either terminal interface:
 
 ```bash
 .venv/bin/python -m pip install -r requirements-play.txt
+```
 
+Use `src/play.py` for heads-up play, or `src/play_multi.py` for one human against
+multiple bots. The multiplayer entry point is separate from the existing
+heads-up CLI and Streamlit app.
+
+### Heads-up: one human against one bot
+
+```bash
 .venv/bin/python src/play.py data/training/robot-pilot/best.pt \
   --hands 20 --stack-bb 200
 ```
@@ -421,13 +430,75 @@ minimum/maximum. This sizing rule materially affects playing performance.
 
 Pass any compatible human or robot `best.pt` to select the opponent. A model with
 capacity for ten seats can encode a heads-up game, but that does not establish
-that it learned good heads-up strategy. This environment supports only heads-up,
-no rake, and a single board. It is not a six-player table or tournament session.
+that it learned good heads-up strategy. `src/play.py` supports only heads-up,
+no rake, and a single board. For a six-player table, use the multiplayer command
+below. Neither interface runs a tournament session.
 
 To log completed hands, add `--log data/sessions/robot-session.jsonl`. Logs include
 both players' private cards after the hand for offline analysis, including folded
 cards, so treat logs as debugging output. Existing log files are never overwritten.
 Quitting mid-hand excludes that hand from results and the log.
+
+### Multiplayer: you against five bots using the human model
+
+Use the completed human checkpoint to start a six-player table:
+
+```bash
+.venv/bin/python src/play_multi.py \
+  data/training/human-full-20261202-120412/best.pt \
+  --players 6 --stack-bb 100 --hands 20
+```
+
+The human checkpoint is tracked in Git and included in a fresh clone.
+If your copy is elsewhere, substitute its path in the command above.
+All five bots use the same checkpoint and sample actions separately. Each bot
+sees only its own hole cards and public information, including prior actions.
+
+`--players` includes you: `6` means one human and five bots. The script accepts
+3 to 10 total players, subject to the checkpoint's seat capacity. The human
+checkpoint supports up to ten seats and keeps its **644-feature encoding** even
+at a six-player table; unused seats are padded. The two-seat robot checkpoints
+cannot be used here and are rejected with a capacity error.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `--players` | `6` | Total seats, including the human |
+| `--hands` | `20` | Maximum hands in the session |
+| `--stack-bb` | `100` | Starting stack per player, in big blinds |
+| `--seed` | `42` | Seed for reproducible deals and bot action sampling |
+| `--device` | `cpu` | Model inference device; `cuda` is also supported |
+
+Use `.venv/bin/python src/play_multi.py --help` for available options. Blinds
+are 1/2 chips, so 100 BB starts each player with 200 chips. Positions rotate
+each hand while bot identities stay in the same clockwise order relative to
+you. Stacks reset each hand; your net result accumulates across completed hands.
+The display shows positions, stacks, current bets, and folded/all-in status.
+
+At your turn, enter:
+
+- `f` to fold, when legal.
+- `c` to check or call, including calling all-in with a short stack.
+- `r TOTAL` to raise to a total chip contribution for the current betting round.
+  For example, after betting 2 chips, `r 10` adds 8 more. Use the displayed
+  minimum and maximum raise bounds.
+- `a` to raise all-in, when raising is legal.
+- `q` to quit; an unfinished hand is excluded from your session result.
+
+After each completed hand, press Enter to continue or `q` to stop. The script
+shows net results for each player and reveals the cards of players who reached
+showdown; folded opponents' cards stay hidden. PokerKit handles all-in runouts,
+side pots, ties, and payouts. The bots use the same fixed sizing rule described
+above: open to 3 BB preflop, otherwise raise by half the pot after calling,
+clamped to legal bounds. Bet sizing is not learned.
+
+The human training run contained **no fold examples**, so it had no positive
+fold labels to learn from. Its 79.1889% test action accuracy does not measure
+folding ability or poker win rate. Supporting six-player inputs also does not
+establish playing strength against five opponents.
+
+`src/play_multi.py` provides interactive play only; it has no `--log`,
+`--benchmark`, or `--report` options. Automated evaluation below uses the
+heads-up `src/play.py` interface.
 
 ## 5. Automated evaluation
 

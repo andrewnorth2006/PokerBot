@@ -64,7 +64,7 @@ stays in one split. Validation loss selects `best.pt` and triggers early stoppin
 the selected model is then evaluated on test once. `report.json` records the
 splits, skipped hands, epoch history, losses, accuracy, per-action metrics, and
 confusion matrices. Choose a new output directory for each run. Training outputs
-are **not ignored globally**: selected robot checkpoints and both full-run reports
+are **not ignored globally**: selected robot and human checkpoints and both full-run reports
 are tracked. Caches and several older runs are ignored by `.gitignore`; check
 `git status` before adding generated artifacts.
 
@@ -92,8 +92,8 @@ model strength: datasets, split grouping, seat capacity, and action coverage
 differ. Human fold performance is not evaluated. See
 [completed runs and limitations](DEEP_LEARNING_IMPLEMENTATION.md#11-results-historical-baseline-verification-and-data-limitations)
 and [logging and chart commands](docs/TRAINING_AND_PLAY.md#saved-results-and-charts).
-The full robot `best.pt` is tracked; the full human checkpoints currently remain
-local. The [app guide](app/README.md#choosing-a-model) explains model selection.
+The full robot and human checkpoints are tracked, including each run's `best.pt`.
+The [app guide](app/README.md#choosing-a-model) explains model selection.
 
 ### Choose human or robot training
 

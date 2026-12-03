@@ -598,8 +598,8 @@ The [results text](data/training/human-full-20261202-120412/results.txt),
 [chart sheet](data/training/human-full-20261202-120412/plots/training-summary.png),
 [PDF](data/training/human-full-20261202-120412/plots/training-summary.pdf), and
 [separate PNGs and generation scripts](data/training/human-full-20261202-120412/plots/)
-are saved alongside the report. The full human checkpoints are currently local,
-whereas the full robot checkpoints are tracked in Git.
+are saved alongside the report. The full human and robot checkpoints are tracked
+in Git, including `best.pt`, the five-epoch snapshots, and `last.pt`.
 
 The higher human test accuracy does not establish a stronger poker model:
 action coverage, source population, table capacity, and split grouping differ.

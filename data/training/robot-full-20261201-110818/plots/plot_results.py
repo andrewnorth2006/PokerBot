@@ -1,7 +1,8 @@
 """Render saved robot training metrics. Requires matplotlib and numpy.
 
 Usage: python plot_results.py [report.json]
-Outputs PNG and PDF beside this script; never loads model checkpoints.
+Outputs a summary PNG/PDF and six individual PNGs beside this script;
+never loads model checkpoints.
 """
 import json
 from pathlib import Path
@@ -90,5 +91,21 @@ fig.text(.05, .025, 'Accuracy measures agreement with recorded robot actions, no
 for ext in ['png', 'pdf']:
     dest = out / f'training-summary.{ext}'
     fig.savefig(dest, dpi=180)
+    print(dest)
+# Include each axis title, tick labels, and legend in its standalone export.
+fig.canvas.draw()
+renderer = fig.canvas.get_renderer()
+plot_names = [
+    'training-loss', 'training-accuracy', 'test-confusion-matrix',
+    'test-precision-recall-f1', 'validation-f1-by-action', 'action-distribution',
+]
+for text in fig.texts:
+    text.set_visible(False)
+for ax, name in zip(axes.flat, plot_names):
+    for other in axes.flat:
+        other.set_visible(other is ax)
+    bounds = ax.get_tightbbox(renderer).transformed(fig.dpi_scale_trans.inverted())
+    dest = out / f'{name}.png'
+    fig.savefig(dest, dpi=180, bbox_inches=bounds.padded(0.12))
     print(dest)
 plt.close(fig)
