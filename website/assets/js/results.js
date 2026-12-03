@@ -165,7 +165,7 @@ function curveChart(data, reducedMotion, width, metric = 'loss') {
     el('strong', { text: C.title }),
     metric === 'loss'
       ? ` Masked cross-entropy, ${n} epochs. The marked epoch ${data.best_epoch} has the lowest validation loss; the trainer keeps that checkpoint and evaluates it on test once.`
-      : ` Share of decisions where the top predicted action matches the recorded action, ${n} epochs. The checkpoint is chosen by validation loss, not accuracy.`,
+      : ` Share of decisions where the top predicted action matches the recorded action, ${n} epochs. The checkpoint is picked by validation loss, so it need not have the highest accuracy.`,
   ]));
 
   const legend = el('ul', { class: 'pilot-legend' });
@@ -343,7 +343,7 @@ function confusionMatrix() {
       if (total === 0) {
         // No recorded examples of this action: row shares are undefined.
         row.forEach((count, j) => {
-          const label = `Actual ${NAMES[order[i]].toLowerCase()}, predicted ${NAMES[order[j]].toLowerCase()}: not applicable, there are no recorded ${NAMES[order[i]].toLowerCase()} decisions in this split.`;
+          const label = `Actual ${NAMES[order[i]].toLowerCase()}, predicted ${NAMES[order[j]].toLowerCase()}: not applicable, because this split has no recorded ${NAMES[order[i]].toLowerCase()} decisions.`;
           const td = el('td', { tabindex: '0', 'aria-label': label, title: label, class: 'pilot-cm-cell is-na' },
             [el('span', { class: 'pilot-cm-pct', text: NA }), el('span', { class: 'pilot-cm-count', text: 'no examples' })]);
           const say = () => { tip.textContent = label; };
@@ -391,7 +391,7 @@ function perAction() {
     caption.replaceChildren(
       el('strong', { text: `Per-action precision, recall and F1, ${splitName.toLowerCase()} split.` }),
       ' Support is the number of decisions whose actual action is that class.',
-      naActions.length ? ` N/A marks metrics that are undefined because there are no examples (or no predictions) of that action; the evaluator stores them as 0, but they are not measured scores.` : '',
+      naActions.length ? ' N/A marks a metric with no examples (or no predictions) of that action. The evaluator stores it as 0, and that 0 was never measured.' : '',
     );
     const groups = e.action_order.map((a) => {
       const p = e.per_action[a];

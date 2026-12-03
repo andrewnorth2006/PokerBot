@@ -75,7 +75,7 @@
     <p>The observed action is never part of the input. Heads-up robot data and human data use the same shared encoding functions with different player capacities (<code>max_players</code>). Every workflow keeps the last 20 actions (<code>history_length</code> = 20), so the width depends on the seat count:</p>
     <ul>
       <li><strong>444 features</strong>: heads-up robot processing (<code>train_robot.py</code>), fixed at 2 seats.</li>
-      <li><strong>544 features</strong>: a six-player human configuration (<code>--max-players 6</code>), 6 seats. This is a valid encoder width, but the full human run does not use it; that model is 10-seat (644 features).</li>
+      <li><strong>544 features</strong>: a six-player human configuration (<code>--max-players 6</code>), 6 seats. 544 is a real encoder width, but the full human run is a 10-seat model with 644 features.</li>
       <li><strong>644 features</strong>: the raw human training command (<code>train_human.py</code>), which defaults to 10 seats unless <code>--max-players 6</code> is given.</li>
       <li><strong>Loaded from the cache</strong>: cached training (<code>--cache</code>) restores the configuration the cache was prepared with.</li>
     </ul>
@@ -283,7 +283,7 @@
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
       <div>
-    <p><strong>Full-run settings.</strong> Both completed full runs (robot and human) changed some defaults: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs on CUDA with a snapshot every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs. Their results are on the <a href="results.html">Results page</a>.</p>
+    <p>Both full runs (robot and human) overrode some defaults: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs on CUDA with a snapshot every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs. Their results are on the <a href="results.html">Results page</a>.</p>
     <p>Raw-input human training, from the repository root:</p>
     <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
   real_data/phh-dataset/data/human_hands \
