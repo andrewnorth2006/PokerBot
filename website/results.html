@@ -6,7 +6,7 @@
   <title>Results | Poker AI Bot</title>
   <meta name="description" content="Metrics from the full heads-up robot and ten-seat human training runs, plus the robot pilot and the historical verification run.">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0A1612">
+  <meta name="theme-color" content="#111315">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/results.css">
@@ -131,8 +131,7 @@
     </ul>
   </section>
 
-  <div class="row grid-2">
-  <section class="panel" aria-labelledby="checks">
+  <section aria-labelledby="checks">
     <h2 id="checks">Implementation checks</h2>
     <p>The implementation is covered by 82 automated tests in the documented verification, including:</p>
     <ul>
@@ -147,7 +146,7 @@
   </section>
 
 
-  <section class="panel" aria-labelledby="todo">
+  <section aria-labelledby="todo">
     <h2 id="todo">Still to come</h2>
     <ul>
       <li><mark class="todo">[TODO: comparison against simple baselines (for example always check/call, majority class) and/or other approaches]</mark></li>
@@ -155,16 +154,11 @@
       <li><mark class="todo">[TODO: evaluation of the bots in the play environment (win rate or other play metrics)]</mark></li>
     </ul>
   </section>
-  </div>
 
   <section aria-labelledby="conclusion">
     <h2 id="conclusion">Conclusion and future work</h2>
-    <div class="grid-2">
-    <div class="panel">
     <h3>Conclusion</h3>
     <p><mark class="todo">[TODO: team conclusion, once baselines and play evaluation are available]</mark></p>
-    </div>
-    <div class="panel">
     <h3>Future work</h3>
     <p>Directions that follow from the documented limitations:</p>
     <ul>
@@ -173,8 +167,6 @@
       <li>Evaluate the models beyond imitation accuracy, against baselines and in play.</li>
       <li>Cover hand histories beyond showdown hands.</li>
     </ul>
-    </div>
-    </div>
   </section>
 
   <section id="pilot" class="pilot run-section" aria-labelledby="pilot-title" data-results data-results-src="data/pilot-results.json" data-results-label="pilot">
@@ -222,7 +214,7 @@
   </section>
 
 
-  <section class="panel strip" aria-labelledby="sources">
+  <section aria-labelledby="sources">
     <h2 id="sources">Sources</h2>
     <ul>
       <li>Full robot run: <code>data/training/robot-full-20261201-110818/report.json</code> and <code>results.txt</code> (commit <code>4db10bf</code>); chart sheet in <code>plots/</code> (commit <code>c6e7182</code>). Site data: <a href="data/robot-full-results.json">data/robot-full-results.json</a>.</li>

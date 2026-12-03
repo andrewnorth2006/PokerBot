@@ -6,7 +6,7 @@
   <title>Poker AI Bot: STAT 3654 Team 1</title>
   <meta name="description" content="Poker AI Bot: a supervised neural network that predicts the recorded action of a poker player, in human hands or heads-up robot hands, from what that player can see before acting. STAT 3654, Virginia Tech, Fall 2026, Team 1.">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0A1612">
+  <meta name="theme-color" content="#111315">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <!-- Lets the vendored three.js addons resolve "three"; only this page uses three.js. -->
@@ -292,27 +292,25 @@
   </dl>
 </section>
 
-<div class="container row grid-2">
-<section class="panel" aria-labelledby="history">
+<section class="container" aria-labelledby="history">
   <h2 id="history">How the approach changed</h2>
   <p>The team's October 18, 2026 project brief planned a counterfactual regret minimization (CFR) and self-play style approach. The current implementation replaced that plan with supervised imitation of recorded actions. The original brief is kept in the repository as <code>docs/HISTORICAL_DESIGN.md</code>.</p>
 </section>
 
-<section class="panel" aria-labelledby="related">
+<section class="container" aria-labelledby="related">
   <h2 id="related">Related work</h2>
   <p><mark class="todo">[TODO: related work and citations]</mark></p>
 </section>
-</div>
 
 <section class="container--wide" aria-labelledby="explore">
   <h2 id="explore">Explore the project</h2>
-  <ul class="cards">
-    <li><a class="card" href="data.html"><h3>Data</h3><p>The public PHH hand-history dataset, which decisions qualify as training examples, and the hand-level splits, with a chart of the split sizes.</p></a></li>
-    <li><a class="card" href="methodology.html"><h3>Methodology</h3><p>How a game state becomes 444, 544 or 644 numbers depending on the seat count, the network, legal-action masking and training. Includes an interactive encoding explorer.</p></a></li>
-    <li><a class="card" href="results.html"><h3>Results</h3><p>Metrics for the full heads-up robot and ten-seat human runs and the earlier robot pilot, with their caveats.</p></a></li>
-    <li><a class="card" href="ethics.html"><h3>Ethics</h3><p>Misuse risk around real-money poker, data and privacy, bias in the data, and our mitigations.</p></a></li>
-    <li><a class="card" href="demo.html"><h3>Demo</h3><p>A planned web demo, and the terminal play mode that exists in the repository today.</p></a></li>
-    <li><a class="card" href="team.html"><h3>Team</h3><p>Team members, course details and links to the code, dataset, paper and slides.</p></a></li>
+  <ul class="page-list">
+    <li><a href="data.html"><h3>Data</h3><p>The public PHH hand-history dataset, which decisions qualify as training examples, and the hand-level splits, with a chart of the split sizes.</p></a></li>
+    <li><a href="methodology.html"><h3>Methodology</h3><p>How a game state becomes 444, 544 or 644 numbers depending on the seat count, the network, legal-action masking and training. Includes an interactive encoding explorer.</p></a></li>
+    <li><a href="results.html"><h3>Results</h3><p>Metrics for the full heads-up robot and ten-seat human runs and the earlier robot pilot, with their caveats.</p></a></li>
+    <li><a href="ethics.html"><h3>Ethics</h3><p>Misuse risk around real-money poker, data and privacy, bias in the data, and our mitigations.</p></a></li>
+    <li><a href="demo.html"><h3>Demo</h3><p>A planned web demo, and the terminal play mode that exists in the repository today.</p></a></li>
+    <li><a href="team.html"><h3>Team</h3><p>Team members, course details and links to the code, dataset, paper and slides.</p></a></li>
   </ul>
 </section>
   </main>

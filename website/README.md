@@ -25,7 +25,7 @@ Updating repository reports does not automatically update the website.
 | `ethics.html` | Ethics and responsible use |
 | `demo.html` | Placeholder for a hosted demo URL and terminal play; the local Streamlit app already exists in `app/` |
 | `team.html` | Members, course details, links |
-| `assets/style.css` | Shared styles: dark felt theme matching the web app in `app/` (one system sans font stack, mono for code), reduced motion, light print styles |
+| `assets/style.css` | Shared styles: dark grey theme with one gold accent; the felt green is kept only in the Overview hero (one system sans font stack, mono for code), reduced motion, light print styles |
 | `assets/results.css` | Styles for the results widgets |
 | `assets/js/results.js` | Robot-pilot and full-run loss curves, confusion matrix, per-action metrics, and action distributions from `data/pilot-results.json` and the full-run JSON files |
 | `data/pilot-results.json` | Sanitized metrics from the pinned robot-pilot report |

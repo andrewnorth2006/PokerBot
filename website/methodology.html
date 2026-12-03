@@ -6,7 +6,7 @@
   <title>Methodology | Poker AI Bot</title>
   <meta name="description" content="Preprocessing, the shared encoder (444, 544 or 644 features depending on player capacity), the MLP, legal-action masking, training, evaluation and inference.">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0A1612">
+  <meta name="theme-color" content="#111315">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script type="module" src="assets/js/main.js"></script>
@@ -192,28 +192,21 @@
 
   <section aria-labelledby="model">
     <h2 id="model">3. Model</h2>
-    <div class="split split--even">
-      <div>
     <p>A feedforward multilayer perceptron (MLP) in PyTorch. Robot and human models use the same configurable MLP; its input width D comes from the saved encoding configuration and is 444, 544 or 644:</p>
     <p><code>Linear(D, 256) &rarr; ReLU &rarr; Linear(256, 128) &rarr; ReLU &rarr; Linear(128, 3)</code></p>
     <p>With the default hidden widths, the trainable parameters, including biases, number <strong>147,203</strong> with 2 seats, <strong>172,803</strong> with 6 seats and <strong>198,403</strong> with 10 seats. Hidden widths can be changed with <code>--hidden-dims</code>. The betting history is flattened into the input vector. There is no recurrent state, attention, card embedding, dropout, batch normalization or bet-size prediction head.</p>
-      </div>
     <pre><code># Example: ten-seat human default (D = 644)
 644 inputs
   &rarr; Linear(644, 256) &rarr; ReLU
   &rarr; Linear(256, 128) &rarr; ReLU
   &rarr; Linear(128, 3)
   &rarr; 3 logits: [fold, check/call, bet/raise]</code></pre>
-    </div>
   </section>
 
   <section aria-labelledby="masking">
     <h2 id="masking">4. Legal-action masking</h2>
-    <div class="split split--even">
-      <div>
     <p>Before the softmax, the logits of illegal actions are replaced by negative infinity. Illegal actions therefore get probability exactly 0, and the legal probabilities sum to 1. The same masking is used in training, validation, testing and inference, so the network cannot override the rules of the game.</p>
     <p>If no action is legal, inference returns <code>None</code>.</p>
-      </div>
     <div class="table-wrap" role="region" aria-labelledby="mask-caption" tabindex="0">
       <table>
         <caption id="mask-caption">Illustrative example from the repository documentation</caption>
@@ -224,7 +217,6 @@
           <tr><th scope="row">Probability</th><td class="num">0.7311</td><td class="num">0.2689</td><td class="num">0.0000</td></tr>
         </tbody>
       </table>
-    </div>
     </div>
 
     <h3 id="mlp-demo">Interactive: the network and masked softmax</h3>
@@ -271,8 +263,7 @@
   <section aria-labelledby="training">
     <h2 id="training">5. Training</h2>
     <p>The loss is cross-entropy on the masked logits, with the recorded action as the label. <code>train_human.py</code> and <code>train_robot.py</code> share the same training options; the values below are the command-line defaults.</p>
-    <div class="split split--even">
-    <dl class="kv panel">
+    <dl class="kv">
       <dt>Optimizer</dt><dd>Adam, learning rate 0.001</dd>
       <dt>Batch size</dt><dd>64</dd>
       <dt>Epochs</dt><dd>at most 20</dd>
@@ -282,7 +273,6 @@
       <dt>Model selection</dt><dd>the checkpoint with the lowest <strong>validation loss</strong> (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
-      <div>
     <p>Both full runs (robot and human) overrode some defaults: hidden layers <span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, up to <span data-src="robot:training.epochs" data-fmt="raw">20</span> epochs on CUDA with a snapshot every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs. Their results are on the <a href="results.html">Results page</a>.</p>
     <p>Raw-input human training, from the repository root:</p>
     <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
@@ -294,8 +284,6 @@
     <pre><code>.venv/bin/python src/train_robot.py data/cache/robot-pilot --cache \
   --output-dir data/training/robot-pilot \
   --device cuda --batch-size 512 --num-workers 2 --epochs 20</code></pre>
-      </div>
-    </div>
 
     <h3 id="cache">Prepared caches</h3>
     <p>For large corpora the workflow is: prepare once, stream batches into training, then load a checkpoint for terminal play or automated games. The small raw-input commands remain available. With <code>--cache</code>, the encoder layout and the dataset splits come from the cache. Raw-input training uses <code>TensorDataset</code> and <code>DataLoader</code> and shuffles rows with a seeded generator. Cached training uses <code>ShardBatches</code> and <code>cache_loaders</code> and shuffles the shard order and the rows within each shard using the seed and epoch; it does not build a global permutation of all examples. <code>--num-workers</code> defaults to 0 and is supported only with <code>--cache</code>.</p>
@@ -310,17 +298,15 @@
     </ul>
   </section>
 
-  <div class="row grid-2">
-  <section class="panel" aria-labelledby="evaluation">
+  <section aria-labelledby="evaluation">
     <h2 id="evaluation">6. Evaluation</h2>
     <p>Each run records loss, accuracy, per-action precision, recall and F1, and confusion matrices in <code>report.json</code>. Current numbers are on the <a href="results.html">Results page</a>.</p>
   </section>
 
-  <section class="panel" aria-labelledby="inference">
+  <section aria-labelledby="inference">
     <h2 id="inference">7. Inference</h2>
     <p><code>load_policy(...).predict(state)</code> returns probabilities for fold (<code>f</code>), check/call (<code>cc</code>) and bet/raise (<code>cbr</code>). It does not sample or execute an action. A separate execution layer would have to choose an action and a legal bet amount.</p>
   </section>
-  </div>
 
   <section aria-labelledby="code">
     <h2 id="code">Code reference</h2>
