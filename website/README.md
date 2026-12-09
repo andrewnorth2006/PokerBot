@@ -18,12 +18,12 @@ Updating repository reports does not automatically update the website.
 
 | File | Contents |
 |---|---|
-| `index.html` | Overview: 3D hero, problem, interactive pipeline, key facts, related-work placeholder. The only page with the import map for three.js |
+| `index.html` | Overview: 3D hero, problem, interactive pipeline, key facts, related work with references. The only page with the import map for three.js |
 | `data.html` | Data source, eligibility rules, splits, known-card limitation, split-size chart |
 | `methodology.html` | Preprocessing, encoding (with the encoding explorer), model, masking (with the network and softmax demo), training, evaluation, inference |
-| `results.html` | Interactive full robot and full human run results, historical human verification results and a separate interactive robot-pilot results section; caveats and remaining evaluation TODOs |
+| `results.html` | Interactive full robot and full human run results, historical human verification results and a separate interactive robot-pilot results section; caveats, the always-check/call baseline, strengths and limitations, conclusion and future work |
 | `ethics.html` | Ethics and responsible use |
-| `demo.html` | Placeholder for a hosted demo URL and terminal play; the local Streamlit app already exists in `app/` |
+| `demo.html` | How to run the local Streamlit app in `app/` (there is no hosted version) and the terminal play modes |
 | `team.html` | Members, course details, links |
 | `assets/style.css` | Shared styles: dark grey theme with one gold accent; the felt green is kept only in the Overview hero (one system sans font stack, mono for code), reduced motion, light print styles |
 | `assets/results.css` | Styles for the results widgets |
@@ -158,21 +158,15 @@ evaluator's undefined-metric convention) are listed there and shown as N/A.
 `dev/full-results-check.mjs` (also run by `results-check.mjs`) checks both files
 against their confusion matrices, history, split counts and `report.json`, the
 split tables in `data.html`, and every page number marked with `data-src`.
+Paths under `derived.` (the always-check/call baseline on the Results page) are
+computed by the check from the JSON: the check/call share of the test split and
+the model's accuracy minus that share.
 
 ## Open TODOs
 
-Missing information is marked in the pages as a highlighted `<mark class="todo">[TODO: ...]</mark>`. Find them with `rg -n 'class="todo"' website/*.html`. The counts below reflect
-the current HTML, not missing work in the repository training pipeline.
+Missing information is marked in the pages with a highlighted `mark` element of class `todo`. Find them with `rg -n 'class="todo"' website/*.html`.
 
-| Page | TODOs |
-|---|---:|
-| `index.html` | 1 (related work and citations) |
-| `data.html` | 1 (license/anonymization) |
-| `methodology.html` | 0 |
-| `results.html` | 4 (baselines, pros/cons, play evaluation, conclusion) |
-| `ethics.html` | 3 (site policy citations, release/licensing decision, license/anonymization), plus one `[TODO]` shown as an example in the Transparency section |
-| `demo.html` | 2 (hosted demo URL, screenshot; the local app is already implemented) |
-| `team.html` | 8 (3 contribution percentages, roles, repo access, paper, slides, demo link) |
+Only one placeholder is left: the paper link on `team.html`, because the final paper is not finished.
 
 ## Hosting
 

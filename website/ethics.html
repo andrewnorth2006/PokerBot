@@ -51,7 +51,7 @@
     <h2 id="misuse">1. Gambling and real-money misuse</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
     <p>A poker action model could drive an automated player on a real-money site, giving its operator an unfair advantage over human opponents and facilitating fraud or collusion.</p>
-    <p>Online poker sites commonly prohibit bots in their terms of service <mark class="todo">[TODO: confirm and cite specific site policies if we state them in the paper]</mark>.</p>
+    <p>Real-money sites set rules against this. PokerStars' <a href="https://www.pokerstars.com/poker/room/prohibited/" rel="noopener">Third Party Tools and Services Policy</a> prohibits at all times any tool that plays without human intervention (a "bot") and any tool that gives real-time advice on what action to take. Other sites have their own rules, which we did not review.</p>
   </section>
 
   <section aria-labelledby="scope">
@@ -69,10 +69,11 @@
   <section aria-labelledby="mitigations">
     <h2 id="mitigations">3. Mitigations</h2>
     <ul>
-      <li><span class="tag">Documented</span> The code only plays in a local PokerKit-based environment and terminal game (<code>src/pokerbot/play/</code>, <code>src/play.py</code>), with no integration with real-money sites and no bet-sizing head.</li>
+      <li><span class="tag">Documented</span> The code only plays in a local PokerKit-based environment (<code>src/pokerbot/play/</code>), used by the terminal games and the Streamlit app, with no integration with real-money sites and no bet-sizing head.</li>
+      <li><span class="tag">Documented</span> No Python file in <code>src/</code>, <code>app/</code> or <code>main.py</code> imports a network, socket, browser-automation or screen-reading library. The requirements files list only PyTorch, PokerKit, Streamlit and Plotly.</li>
       <li><span class="tag">Documented</span> Repository docs state the data and evaluation limitations.</li>
       <li><span class="tag tag--proposal">Team proposal</span> The project is framed as research and education.</li>
-      <li><span class="tag tag--proposal">Team proposal</span> Nothing is released as a ready-to-use poker bot. <mark class="todo">[TODO: team to confirm release/licensing decision for the code]</mark></li>
+      <li><span class="tag">Documented</span> The repository is public (made public for course grading) and includes the trained checkpoints. It is not packaged as a tool for any poker site, and it has no license file.</li>
     </ul>
     <div class="callout">
       <p class="callout-title">Our recommendation <span class="tag tag--proposal">Team proposal</span></p>
@@ -82,7 +83,7 @@
 
   <section aria-labelledby="privacy">
     <h2 id="privacy">4. Data and privacy</h2>
-    <p><span class="tag">Documented</span> The hands come from a public research dataset (<a href="data.html#source">Data</a>). <mark class="todo">[TODO: confirm license and anonymization of player identities in the phh-dataset and HandHQ collections]</mark></p>
+    <p><span class="tag">Documented</span> The hands come from a public research dataset (<a href="data.html#source">Data</a>), licensed CC BY 4.0 on Zenodo. The dataset describes the HandHQ logs as anonymized. We did not independently verify what that anonymization covers (<a href="data.html#license">details</a>).</p>
     <p><span class="tag">Documented</span> The training pipeline does not filter labels by player name.</p>
     <p><span class="tag tag--proposal">Team proposal</span> The team should not try to identify or profile individual players.</p>
   </section>
@@ -102,7 +103,7 @@
   <section aria-labelledby="transparency">
     <h2 id="transparency">7. Transparency</h2>
     <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>Each result names its run and caveats; earlier runs are labeled pilot or historical. Missing information gets a visible <mark class="todo">[TODO]</mark> rather than a guess.</p>
+    <p>Each result names its run and caveats. Earlier runs are labeled pilot or historical.</p>
   </section>
 </div>
   </main>
@@ -110,7 +111,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
+      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>

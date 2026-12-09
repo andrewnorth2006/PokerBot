@@ -82,7 +82,7 @@
       <p class="eyebrow">STAT 3654 &middot; Virginia Tech &middot; Fall 2026 &middot; Team 1</p>
       <h1 id="hero-title">Poker AI Bot</h1>
       <p class="lede">A supervised neural network that predicts the recorded action of a poker player, in human hands or in heads-up robot hands, given only what that player can see right before acting.</p>
-      <p class="hero-status">Status: full training runs are complete for a heads-up robot model and a ten-seat human model. Their accuracy is agreement with recorded actions, not win rate. Baselines and play evaluation are still to come.</p>
+      <p class="hero-status">Status: full training runs are complete for a heads-up robot model and a ten-seat human model. Their accuracy is agreement with recorded actions, not win rate. Both models beat an always-check/call baseline. Play evaluation is future work.</p>
       <p class="hero-actions">
         <a class="btn btn--primary" href="#pipeline">Explore the pipeline</a>
         <a class="btn btn--ghost" href="methodology.html#explorer">Try the encoding explorer</a>
@@ -301,7 +301,12 @@
 
 <section class="container" aria-labelledby="related">
   <h2 id="related">Related work</h2>
-  <p><mark class="todo">[TODO: related work and citations]</mark></p>
+  <p>The closest published system is Pluribus [1], which plays six-player no-limit Texas hold'em and was shown to beat elite human professionals. Pluribus learned a blueprint strategy by playing against copies of itself and then used real-time search. This project trains a supervised network to predict the action recorded in a hand history [2], with no self-play and no search. Its accuracy measures agreement with recorded actions and is not a measure of poker strength.</p>
+  <h3>References</h3>
+  <ol class="small">
+    <li>N. Brown and T. Sandholm, "Superhuman AI for multiplayer poker," <i>Science</i>, vol. 365, no. 6456, pp. 885-890, 2019. <a href="https://doi.org/10.1126/science.aay2400" rel="noopener">doi:10.1126/science.aay2400</a></li>
+    <li>J. Kim, "A Dataset of Poker Hand Histories," Zenodo, 2025 (version 3, published September 16, 2025). <a href="https://doi.org/10.5281/zenodo.17136841" rel="noopener">doi:10.5281/zenodo.17136841</a></li>
+  </ol>
 </section>
 
 <section class="container--wide" aria-labelledby="explore">
@@ -311,7 +316,7 @@
     <li><a href="methodology.html"><h3>Methodology</h3><p>Encoding (444, 544 or 644 features), the network, masking and training, with an encoding explorer.</p></a></li>
     <li><a href="results.html"><h3>Results</h3><p>Full robot and human runs and the robot pilot, with caveats.</p></a></li>
     <li><a href="ethics.html"><h3>Ethics</h3><p>Real-money misuse, privacy, data bias and mitigations.</p></a></li>
-    <li><a href="demo.html"><h3>Demo</h3><p>A planned web demo and the existing terminal play mode.</p></a></li>
+    <li><a href="demo.html"><h3>Demo</h3><p>A local Streamlit app in <code>app/</code> and terminal play.</p></a></li>
     <li><a href="team.html"><h3>Team</h3><p>Members, course details and links.</p></a></li>
   </ul>
 </section>
@@ -320,7 +325,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
+      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>

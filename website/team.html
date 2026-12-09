@@ -43,32 +43,31 @@
     <h2 id="members">Members</h2>
     <div class="table-wrap" role="region" aria-labelledby="members-caption" tabindex="0">
       <table>
-        <caption id="members-caption">Section assignments in the team's milestone document</caption>
-        <thead><tr><th scope="col">Member</th><th scope="col">Milestone section</th><th scope="col">Contribution</th></tr></thead>
+        <caption id="members-caption">Milestone sections and contribution</caption>
+        <thead><tr><th scope="col">Member</th><th scope="col">Milestone section</th><th scope="col" class="num">Contribution</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Andrew North</th><td>Data processing and preprocessing</td><td><mark class="todo">[TODO: %]</mark></td></tr>
-          <tr><th scope="row">Joshua Cidron</th><td>Model methodology</td><td><mark class="todo">[TODO: %]</mark></td></tr>
-          <tr><th scope="row">Max Miller</th><td>Data encoding</td><td><mark class="todo">[TODO: %]</mark></td></tr>
+          <tr><th scope="row">Andrew North</th><td>Data processing and preprocessing</td><td class="num">33.3%</td></tr>
+          <tr><th scope="row">Joshua Cidron</th><td>Model methodology</td><td class="num">33.3%</td></tr>
+          <tr><th scope="row">Max Miller</th><td>Data encoding</td><td class="num">33.3%</td></tr>
         </tbody>
       </table>
     </div>
-    <p>These are the section assignments from the milestone document, not a complete record of who did what. <mark class="todo">[TODO: confirm roles and add the required percent contribution per member]</mark></p>
+    <p>The work is split equally. Each member wrote one section of the milestone document, shown in the table. Max Miller also built this website and the Streamlit web app (pull requests #8 to #18 and #21 to #25). Andrew North ran the full robot and human training runs and produced the results and plots (commits on December 2 and 3, 2026).</p>
   </section>
 
   <section aria-labelledby="links">
     <h2 id="links">Links</h2>
     <dl class="kv">
       <dt>Code</dt>
-      <dd><a href="https://github.com/andrewnorth2006/PokerBot" rel="noopener">github.com/andrewnorth2006/PokerBot</a><br>
-        <span class="small muted">The repository is currently private.</span> <mark class="todo">[TODO: make public or grant the instructor access before submission]</mark></dd>
+      <dd><a href="https://github.com/andrewnorth2006/PokerBot" rel="noopener">github.com/andrewnorth2006/PokerBot</a></dd>
       <dt>Dataset</dt>
       <dd><a href="https://github.com/uoftcprg/phh-dataset" rel="noopener">github.com/uoftcprg/phh-dataset</a></dd>
       <dt>Paper</dt>
-      <dd><mark class="todo">[TODO: add Overleaf/PDF link]</mark></dd>
+      <dd><mark class="todo">[TODO: add paper link]</mark></dd>
       <dt>Slides</dt>
-      <dd><mark class="todo">[TODO: add slides link]</mark> <span class="small muted">Final presentation: December 4, 2026.</span></dd>
+      <dd><a href="https://docs.google.com/presentation/d/1eSRSr5kiQb9rvCHD1ypJCxARX_zCqXwolcS1KxKf2vk/edit?usp=sharing" rel="noopener">Final Project Presentation</a> (Google Slides) <span class="small muted">Presented December 4, 2026.</span></dd>
       <dt>Demo</dt>
-      <dd><mark class="todo">[TODO: add demo link]</mark> <span class="small muted">See the <a href="demo.html">Demo page</a>.</span></dd>
+      <dd>No demo video. The <a href="demo.html">Demo page</a> explains how to run the Streamlit app in <code>app/</code> on your own machine.</dd>
     </dl>
   </section>
 </div>
@@ -77,7 +76,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
+      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>
