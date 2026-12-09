@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Demo | Poker AI Bot</title>
-  <meta name="description" content="A planned web demo of the model&#x27;s action probabilities, and the terminal play mode in the repository.">
+  <meta name="description" content="The Streamlit app for trying the trained models on your own machine, and the terminal play modes in the repository.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#111315">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -36,22 +36,29 @@
   <header class="page-head">
   <p class="eyebrow">Demo</p>
   <h1>Demo</h1>
-  <p class="lede">A web demo is planned but does not exist yet. This page describes what it will do.</p>
+  <p class="lede">You can try the trained models in our Streamlit app, which is in <code>app/</code> in the repository. The app runs on your own machine. There is no hosted version.</p>
   </header>
 
-  <section aria-labelledby="planned">
-    <h2 id="planned">Planned web demo</h2>
-    <p>A Streamlit app is being developed on a separate branch, <code>web-app</code>. The plan is that a user enters or builds a game state and sees the model's probabilities for fold, check/call and bet/raise. Actions that are illegal in that state are shown at probability 0.</p>
-    <p class="button-disabled" aria-disabled="true">Live demo link not available yet <mark class="todo">[TODO: add live demo URL]</mark></p>
-    <figure class="placeholder" aria-label="Screenshot placeholder">
-      <p><mark class="todo">[TODO: screenshot of the demo once it is built]</mark></p>
-    </figure>
-    <p>Once available, the demo is for education only. See <a href="ethics.html">Ethics</a> for how we expect it to be used.</p>
+  <section aria-labelledby="app">
+    <h2 id="app">Streamlit app</h2>
+    <p>The app has two tabs:</p>
+    <ul>
+      <li>Decision explorer: enter a spot with hole cards, board, street, seats, stacks, bets, pot and a short action history. The app draws it on a 3D table and shows the legal-action mask and the encoded feature vector as a heatmap. With a model loaded, it also shows the model's probabilities for fold, check/call and bet/raise, and marks illegal actions.</li>
+      <li>Play vs bot: play heads-up hands against the loaded model on the same 3D table. This tab needs a model.</li>
+    </ul>
+    <p>The checkpoint picker in the sidebar lists three models: Robot full, Robot pilot and Human full. All three checkpoints are committed to <code>main</code>, so a fresh clone can select any of them. Robot full loads by default when its file is present. You can also load your own checkpoint or run with no model, which keeps the encoding view.</p>
+
+    <h3 id="run">Run it locally</h3>
+    <p>From the repository root, in the project's Python environment:</p>
+    <pre><code>.venv/bin/python -m pip install -r requirements-app.txt
+.venv/bin/python -m streamlit run app/streamlit_app.py</code></pre>
+    <p><code>app/README.md</code> covers choosing a model and training a toy demo model.</p>
+    <p>The app is for education only. See <a href="ethics.html">Ethics</a> for how we expect it to be used.</p>
   </section>
 
   <section aria-labelledby="terminal">
-    <h2 id="terminal">Available now: terminal play</h2>
-    <p>The repository already has a terminal play mode, <code>src/play.py</code>, that loads a saved checkpoint and plays against it in a local game. Setup and usage are described in <code>docs/TRAINING_AND_PLAY.md</code> in the repository.</p>
+    <h2 id="terminal">Terminal play</h2>
+    <p>The repository also has two terminal modes. <code>src/play.py</code> is heads-up, one human against one saved model. <code>src/play_multi.py</code> seats one human with several copies of a saved model, 3 to 10 players in total (6 by default). <code>docs/TRAINING_AND_PLAY.md</code> explains how to set up both.</p>
   </section>
 </div>
   </main>
