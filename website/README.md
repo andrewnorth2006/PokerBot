@@ -164,7 +164,7 @@ the model's accuracy minus that share.
 
 ## Open TODOs
 
-Missing information is marked in the pages with a highlighted `mark` element of class `todo`. Find them with `rg -n 'class="todo"' website/*.html`.
+Missing information is marked in the pages with a highlighted `mark` element of class `todo`. Find them with `rg -n 'mark class=.todo.' website/*.html`.
 
 Only one placeholder is left: the paper link on `team.html`, because the final paper is not finished.
 
