@@ -153,6 +153,8 @@ export function runFullChecks(check, files = {}) {
 
 // Static numbers in the HTML pages: <span data-src="robot:test.accuracy"
 // data-fmt="pct4">73.2377%</span> must equal the formatted JSON value.
+// Paths under `derived.` are computed here from the JSON (the always-check/call
+// baseline on the Results page), not stored in it.
 const FORMATS = {
   raw: (v) => String(v),
   int: (v) => int(v),
@@ -160,10 +162,18 @@ const FORMATS = {
   dec6: (v) => v.toFixed(6),
   pct2: (v) => `${(v * 100).toFixed(2)}%`,
   pct4: (v) => `${(v * 100).toFixed(4)}%`,
+  pts1: (v) => (v * 100).toFixed(1),
 };
+
+function derive(run) {
+  const t = run.test;
+  const share = t.per_action.cc.support / t.decision_count;
+  return { test_cc_share: share, test_gain_over_cc: t.accuracy - share };
+}
 
 export function runStaticChecks(check) {
   const data = Object.fromEntries(Object.keys(RUNS).map((k) => [k, JSON.parse(readFileSync(outputPath(k), 'utf8'))]));
+  for (const run of Object.values(data)) run.derived = derive(run);
   const pages = readdirSync(resolve(here, '..')).filter((f) => f.endsWith('.html'));
   let count = 0;
   const bad = [];

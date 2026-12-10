@@ -60,6 +60,7 @@
       <li><a href="#robot-full">Full robot run</a></li>
       <li><a href="#human-full">Full human run</a></li>
       <li><a href="#caveats">How to read these numbers</a></li>
+      <li><a href="#baseline">Baseline</a></li>
       <li><a href="#pilot">Robot pilot</a></li>
       <li><a href="#verification">Historical verification run</a></li>
     </ul>
@@ -111,7 +112,7 @@
       <p class="banner-label">Human, ten seats</p>
       <p>HandHQ hand histories, <code>standard</code> profile, 10 seats (644 features). Of <span data-src="human:dataset.deduplication.unique_hands" data-fmt="int">21,460,814</span> unique hands from <span data-src="human:dataset.source_file_count" data-fmt="int">21,633</span> source files, only hands with an acting player's two known hole cards are used (<a href="data.html#size-human">counts</a>).</p>
       <p>No split has a fold label, so the model never saw a fold. Fold precision, recall and F1 are undefined and shown as N/A instead of 0%; the report stores 0 by convention, and that 0 was never measured.</p>
-      <p class="small muted pilot-source">Source: <code>data/training/human-full-20261202-120412/report.json</code>, commit <code>45e9131</code>. The human checkpoint is not in the repository.</p>
+      <p class="small muted pilot-source">Source: <code>data/training/human-full-20261202-120412/report.json</code>, commit <code>45e9131</code>.</p>
     </div>
     <p class="small muted pilot-status" data-results-status>Loading the full human results&hellip;</p>
     <noscript><p class="widget-note">With JavaScript on, the full human results (accuracy, loss and accuracy curves, confusion matrix, per-action metrics and split sizes) appear here. The numbers are in <a href="data/human-full-results.json">data/human-full-results.json</a>.</p></noscript>
@@ -139,7 +140,7 @@
       </li>
       <li>With zero fold labels in every split, the human model had nothing to learn folding from; its accuracy says nothing about folds.</li>
       <li>Human decisions qualify only with known hole cards, which biases the data toward revealed hands. The human accuracy measures imitation on that selected population, not how the model would do with new players or sites.</li>
-      <li>With no baseline yet, we cannot say how these accuracies compare with simple rules such as always choosing check/call.</li>
+      <li>Always predicting check/call scores <span data-src="robot:derived.test_cc_share" data-fmt="pct2">52.27%</span> on the robot test set and <span data-src="human:derived.test_cc_share" data-fmt="pct2">69.48%</span> on the human one, so compare each accuracy with its own <a href="#baseline">baseline</a>.</li>
     </ul>
   </section>
 
@@ -158,25 +159,50 @@
   </section>
 
 
-  <section aria-labelledby="todo">
-    <h2 id="todo">Still to come</h2>
+  <section aria-labelledby="baseline">
+    <h2 id="baseline">Baseline: always check/call</h2>
+    <p>Check/call is the most common recorded action in both test sets. Always predicting it gives a baseline accuracy, and both models score higher.</p>
+    <div class="table-wrap" role="region" aria-labelledby="baseline-caption" tabindex="0">
+      <table>
+        <caption id="baseline-caption">Test accuracy against always predicting check/call</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Robot (heads-up)</th><th scope="col" class="num">Human (HandHQ)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Test decisions</th><td class="num"><span data-src="robot:test.decision_count" data-fmt="int">80,169,555</span></td><td class="num"><span data-src="human:test.decision_count" data-fmt="int">1,672,022</span></td></tr>
+          <tr><th scope="row">Check/call decisions</th><td class="num"><span data-src="robot:test.per_action.cc.support" data-fmt="int">41,905,359</span></td><td class="num"><span data-src="human:test.per_action.cc.support" data-fmt="int">1,161,659</span></td></tr>
+          <tr><th scope="row">Always check/call accuracy</th><td class="num"><span data-src="robot:derived.test_cc_share" data-fmt="pct2">52.27%</span></td><td class="num"><span data-src="human:derived.test_cc_share" data-fmt="pct2">69.48%</span></td></tr>
+          <tr><th scope="row">Model test accuracy</th><td class="num"><strong><span data-src="robot:test.accuracy" data-fmt="pct2">73.24%</span></strong></td><td class="num"><strong><span data-src="human:test.accuracy" data-fmt="pct2">79.19%</span></strong></td></tr>
+          <tr><th scope="row">Difference (percentage points)</th><td class="num"><span data-src="robot:derived.test_gain_over_cc" data-fmt="pts1">21.0</span></td><td class="num"><span data-src="human:derived.test_gain_over_cc" data-fmt="pts1">9.7</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">The baseline accuracy is the share of check/call decisions in the test split. The other test decisions are <span data-src="robot:test.per_action.f.support" data-fmt="int">11,934,248</span> folds and <span data-src="robot:test.per_action.cbr.support" data-fmt="int">26,329,948</span> bets or raises (robot), and <span data-src="human:test.per_action.cbr.support" data-fmt="int">510,363</span> bets or raises with no folds (human).</p>
+  </section>
+
+  <section aria-labelledby="strengths">
+    <h2 id="strengths">Strengths and limitations</h2>
+    <h3>Strengths</h3>
     <ul>
-      <li><mark class="todo">[TODO: comparison against simple baselines (for example always check/call, majority class) and/or other approaches]</mark></li>
-      <li><mark class="todo">[TODO: pros and cons analysis]</mark></li>
-      <li><mark class="todo">[TODO: evaluation of the bots in the play environment (win rate or other play metrics)]</mark></li>
+      <li>Both models beat the always-check/call baseline on their own test sets.</li>
+      <li>The robot test set has <span data-src="robot:test.decision_count" data-fmt="int">80,169,555</span> decisions.</li>
+    </ul>
+    <h3>Limitations</h3>
+    <ul>
+      <li>Bet/raise is the hardest class. On the robot test set its F1 is <span data-src="robot:test.per_action.cbr.f1" data-fmt="pct2">67.70%</span>, against <span data-src="robot:test.per_action.f.f1" data-fmt="pct2">75.61%</span> for fold and <span data-src="robot:test.per_action.cc.f1" data-fmt="pct2">75.93%</span> for check/call. On the human test set its F1 is <span data-src="human:test.per_action.cbr.f1" data-fmt="pct2">61.55%</span>, and the model finds only <span data-src="human:test.per_action.cbr.recall" data-fmt="pct2">54.56%</span> of the actual bets and raises (recall).</li>
+      <li>The human data has no fold examples, so the human model cannot be evaluated on folding.</li>
+      <li>The model predicts only the action class, with no bet sizing.</li>
+      <li>Accuracy measures agreement with recorded actions, not playing strength.</li>
     </ul>
   </section>
 
   <section aria-labelledby="conclusion">
     <h2 id="conclusion">Conclusion and future work</h2>
     <h3>Conclusion</h3>
-    <p><mark class="todo">[TODO: team conclusion, once baselines and play evaluation are available]</mark></p>
-    <h3>Future work</h3>
-    <p>From the documented limitations:</p>
+    <p>The robot model reached <span data-src="robot:test.accuracy" data-fmt="pct2">73.24%</span> test accuracy on <span data-src="robot:test.decision_count" data-fmt="int">80,169,555</span> decisions, and the human model <span data-src="human:test.accuracy" data-fmt="pct2">79.19%</span> on <span data-src="human:test.decision_count" data-fmt="int">1,672,022</span> decisions. Both are above the always-check/call baseline. They are imitation models that predict the action recorded in a hand history, and they were not tested in play.</p>
+    <h3 id="future-work">Future work</h3>
     <ul>
-      <li>Add known-card human fold examples, so the human model can learn and be evaluated on folding.</li>
+      <li>Evaluate the models in full games against simple strategies, other bots and humans, measured in big blinds won.</li>
+      <li>Train on human hand histories with all hole cards known, to get fold examples, so the human model can learn and be evaluated on folding.</li>
       <li>Add a bet-size prediction head; the model predicts only the action class.</li>
-      <li>Evaluate beyond imitation accuracy, against baselines and in play.</li>
       <li>Cover hand histories beyond showdown hands.</li>
     </ul>
   </section>
@@ -191,7 +217,7 @@
     <p class="small muted pilot-status" data-results-status>Loading the pilot results&hellip;</p>
     <noscript><p class="widget-note">With JavaScript on, the pilot results (accuracy, loss curve, confusion matrix and per-action metrics) appear here. The numbers are in <a href="data/pilot-results.json">data/pilot-results.json</a>.</p></noscript>
     <div class="pilot-body" data-results-body hidden></div>
-    <p class="small muted">These metrics measure agreement with held-out ACPC logs, not how well the model plays (see <a href="#todo">Still to come</a>).</p>
+    <p class="small muted">These metrics measure agreement with held-out ACPC logs, not how well the model plays (see <a href="#future-work">Future work</a>).</p>
   </section>
 
   <section id="verification" class="run-section" aria-labelledby="run">
@@ -242,7 +268,7 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: draft. Full training runs complete; baselines and play evaluation to come.</p>
+      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>
