@@ -23,7 +23,7 @@ Updating repository reports does not automatically update the website.
 | `methodology.html` | Preprocessing, encoding (with the encoding explorer), model, masking (with the network and softmax demo), training, evaluation, inference |
 | `results.html` | Interactive full robot and full human run results, historical human verification results and a separate interactive robot-pilot results section; caveats, the always-check/call baseline, strengths and limitations, conclusion and future work |
 | `ethics.html` | Ethics and responsible use |
-| `demo.html` | How to run the local Streamlit app in `app/` (there is no hosted version) and the terminal play modes |
+| `demo.html` | A short video walkthrough of the Streamlit app, how to run the app locally from `app/` (there is no hosted version) and the terminal play modes |
 | `team.html` | Members, course details, links |
 | `assets/style.css` | Shared styles: dark grey theme with one gold accent; the felt green is kept only in the Overview hero (one system sans font stack, mono for code), reduced motion, light print styles |
 | `assets/results.css` | Styles for the results widgets |
@@ -31,6 +31,7 @@ Updating repository reports does not automatically update the website.
 | `data/pilot-results.json` | Sanitized metrics from the pinned robot-pilot report |
 | `data/robot-full-results.json`, `data/human-full-results.json` | Sanitized metrics from the pinned full-run reports, plus a derived `coverage` block listing undefined metrics (shown as N/A) |
 | `assets/img/results/` | The full runs' `training-summary.png` chart sheets (by Andrew North), resized to 1200 px WebP. Sources: `data/training/robot-full-20261201-110818/plots/` (commit `c6e7182`) and `data/training/human-full-20261202-120412/plots/` (commit `45e9131`) |
+| `assets/video/` | The demo walkthrough video (`pokerbot-demo.mp4`) and its poster frame (`pokerbot-demo-poster.png`), embedded on `demo.html` |
 | `assets/favicon.svg` | Site icon |
 | `assets/js/main.js` | Entry module on every page: adds the `js` class, progress bar, scroll reveal, key-fact count-up, and loads the page widgets below with dynamic `import()` |
 | `assets/js/reveal.js` | Scroll reveal, reading-progress bar, count-up |
