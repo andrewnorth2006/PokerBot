@@ -212,13 +212,15 @@
 
   <section aria-labelledby="model">
     <h2 id="model">3. Model</h2>
-    <p>A feedforward multilayer perceptron (MLP) in PyTorch, shared by robot and human models. The input width D (444, 544 or 644) comes from the saved encoding configuration. With the default hidden widths:</p>
-    <p><code>Linear(D, 256) &rarr; ReLU &rarr; Linear(256, 128) &rarr; ReLU &rarr; Linear(128, 3)</code></p>
-    <p>That is <strong>147,203</strong> trainable parameters, including biases, with 2 seats, <strong>172,803</strong> with 6 and <strong>198,403</strong> with 10. <code>--hidden-dims</code> changes the widths; the full runs used <a href="#full-run-settings">other widths</a>.</p>
+    <p>A feedforward multilayer perceptron (MLP) in PyTorch, shared by robot and human models. The input width D (444, 544 or 644) comes from the saved encoding configuration. The final trained models have three hidden layers (D-512-256-128-3):</p>
+    <p><code>Linear(D, 512) &rarr; ReLU &rarr; Linear(512, 256) &rarr; ReLU &rarr; Linear(256, 128) &rarr; ReLU &rarr; Linear(128, 3)</code></p>
+    <p>The 2-seat robot model (444 inputs) has <strong>392,451</strong> trainable parameters, including biases. The 10-seat human model (644 inputs) has <strong>494,851</strong>.</p>
+    <p>CLI defaults: <code>--hidden-dims</code> defaults to two hidden layers, 256 and 128. That gives 147,203 parameters with 2 seats, 172,803 with 6 and 198,403 with 10.</p>
     <p>The betting history is flattened into the input. There is no recurrent state, attention, card embedding, dropout, batch normalization or bet-size prediction head.</p>
-    <pre><code># Example: ten-seat human default (D = 644)
+    <pre><code># Final human model, ten seats (D = 644)
 644 inputs
-  &rarr; Linear(644, 256) &rarr; ReLU
+  &rarr; Linear(644, 512) &rarr; ReLU
+  &rarr; Linear(512, 256) &rarr; ReLU
   &rarr; Linear(256, 128) &rarr; ReLU
   &rarr; Linear(128, 3)
   &rarr; 3 logits: [fold, check/call, bet/raise]</code></pre>
@@ -246,7 +248,7 @@
       <div class="mlp-grid">
         <figure class="mlp-net">
           <div class="mlp-net-svg"></div>
-          <figcaption>Representative nodes, labeled with layer sizes for the ten-seat default (644 inputs); 2-seat and 6-seat networks differ only in the input layer (444 or 544). Hidden widths are the defaults; both full runs used three hidden layers (512, 256, 128). The moving dots are decoration, not real activations.</figcaption>
+          <figcaption>Representative nodes, labeled with layer sizes for the final human model (644 inputs, hidden layers 512, 256, 128). The final robot model differs only in the input layer (444). The moving dots are decoration, not real activations.</figcaption>
         </figure>
         <div class="softmax">
           <div class="softmax-rows">
@@ -284,34 +286,36 @@
   <section aria-labelledby="training">
     <h2 id="training">5. Training</h2>
     <p>The loss is cross-entropy on the masked logits, with the recorded action as the label. <code>train_human.py</code> and <code>train_robot.py</code> share the same options.</p>
-    <h3 id="defaults">Command-line defaults</h3>
+    <h3 id="full-run-settings">Final model settings</h3>
+    <p>Both final runs (robot and human) used these settings. Their results are on the <a href="results.html">Results page</a>.</p>
     <dl class="kv">
-      <dt>Optimizer</dt><dd>Adam, learning rate 0.001</dd>
-      <dt>Batch size</dt><dd>64</dd>
-      <dt>Epochs</dt><dd>at most 20</dd>
-      <dt>Hidden layers</dt><dd>256, 128</dd>
-      <dt>Seed</dt><dd>42</dd>
-      <dt>Early stopping</dt><dd>after 5 consecutive epochs without improvement in validation loss</dd>
+      <dt>Hidden layers</dt><dd><span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span> (D-512-256-128-3)</dd>
+      <dt>Parameters</dt><dd>392,451 (robot, 444 inputs); 494,851 (human, 644 inputs)</dd>
+      <dt>Optimizer</dt><dd>Adam, learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span></dd>
+      <dt>Batch size</dt><dd><span data-src="robot:training.batch_size" data-fmt="int">2,048</span></dd>
+      <dt>Epochs</dt><dd>up to <span data-src="robot:training.epochs" data-fmt="raw">20</span>, on CUDA</dd>
+      <dt>Early stopping</dt><dd>after <span data-src="robot:training.patience" data-fmt="raw">5</span> consecutive epochs without improvement in validation loss</dd>
+      <dt>Seed</dt><dd><span data-src="robot:training.seed" data-fmt="raw">42</span></dd>
+      <dt>Snapshots</dt><dd>every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs</dd>
       <dt>Model selection</dt><dd>the checkpoint with the lowest <strong>validation loss</strong> (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
-    <h3 id="full-run-settings">Full-run settings</h3>
-    <p>Both full runs (robot and human) overrode some defaults. Their results are on the <a href="results.html">Results page</a>.</p>
+    <h3 id="defaults">CLI defaults</h3>
+    <p>Without flags, the training scripts use smaller settings. The final runs changed the hidden layers, learning rate and batch size.</p>
     <dl class="kv">
-      <dt>Hidden layers</dt><dd><span data-src="robot:training.hidden_dims" data-fmt="list">512, 256, 128</span></dd>
-      <dt>Batch size</dt><dd><span data-src="robot:training.batch_size" data-fmt="int">2,048</span></dd>
-      <dt>Learning rate</dt><dd><span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span></dd>
-      <dt>Epochs</dt><dd>up to <span data-src="robot:training.epochs" data-fmt="raw">20</span>, on CUDA</dd>
-      <dt>Snapshots</dt><dd>every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs</dd>
+      <dt>Hidden layers</dt><dd>256, 128</dd>
+      <dt>Optimizer</dt><dd>Adam, learning rate 0.001</dd>
+      <dt>Batch size</dt><dd>64</dd>
+      <dt>Epochs, patience, seed</dt><dd>20, 5 and 42, as in the final runs</dd>
     </dl>
 
     <h3 id="commands">Example commands</h3>
-    <p>Raw-input human training, from the repository root:</p>
+    <p>Raw-input human training with the final model settings, from the repository root:</p>
     <pre><code>PYTHONPATH=src .venv/bin/python src/train_human.py \
   real_data/phh-dataset/data/human_hands \
   --output-dir data/training/run1 \
-  --epochs 20 --batch-size 64 --learning-rate 0.001 \
-  --hidden-dims 256 128 --seed 42 --skip-invalid</code></pre>
+  --epochs 20 --batch-size 2048 --learning-rate 0.0003 \
+  --hidden-dims 512 256 128 --patience 5 --seed 42 --skip-invalid</code></pre>
     <p>Cached heads-up robot training on a GPU, from <code>docs/TRAINING_AND_PLAY.md</code>. Batch size 512 is that example's setting, not the default.</p>
     <pre><code>.venv/bin/python src/train_robot.py data/cache/robot-pilot --cache \
   --output-dir data/training/robot-pilot \
