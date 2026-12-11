@@ -1,4 +1,4 @@
-# PokerBot
+# PokerBot - Andrew North, Joshua Cidron, and Max Miller
 
 PokerBot is our STAT 3654 final project. It learns to predict a player's next
 action in no-limit Texas hold'em from recorded hand histories. The model chooses
