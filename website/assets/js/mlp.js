@@ -1,15 +1,18 @@
-// MLP diagram (644 -> 256 -> 128 -> 3, drawn with a representative subset of
-// nodes) and a masked-softmax demo with user-controlled, illustrative logits.
+// MLP diagram of the final human model (644 -> 512 -> 256 -> 128 -> 3, drawn
+// with a representative subset of nodes) and a masked-softmax demo with
+// user-controlled, illustrative logits.
 // Nothing here is output from the trained model.
 import { maskedSoftmax } from './encoder.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LAYERS = [
-  { size: 644, shown: 8, label: '644 inputs' },
-  { size: 256, shown: 7, label: '256 hidden (ReLU)' },
-  { size: 128, shown: 6, label: '128 hidden (ReLU)' },
-  { size: 3, shown: 3, label: '3 logits', names: ['fold', 'check/call', 'bet/raise'] },
+  { size: 644, shown: 8, label: ['644 inputs'] },
+  { size: 512, shown: 8, label: ['512 hidden', 'ReLU'] },
+  { size: 256, shown: 7, label: ['256 hidden', 'ReLU'] },
+  { size: 128, shown: 6, label: ['128 hidden', 'ReLU'] },
+  { size: 3, shown: 3, label: ['3 logits'], names: ['fold', 'check/call', 'bet/raise'] },
 ];
+const OUT = LAYERS.length - 1;
 const ACTIONS = ['Fold', 'Check/call', 'Bet/raise'];
 const REPO_EXAMPLE = { logits: [2.0, 1.0, 5.0], legal: [true, true, false] };
 
@@ -25,29 +28,29 @@ export function mountMlp(root, { reducedMotion }) {
   const W = 540;
   const H = 330;
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-labelledby': 'mlp-svg-title mlp-svg-desc' });
-  el('title', { id: 'mlp-svg-title' }, svg).textContent = 'Network diagram: 644 to 256 to 128 to 3';
-  el('desc', { id: 'mlp-svg-desc' }, svg).textContent = 'Four layers drawn left to right with a few representative nodes each: 644 inputs, 256 hidden units, 128 hidden units, and 3 outputs for fold, check/call and bet/raise. Lines show the fully connected weights between layers.';
+  el('title', { id: 'mlp-svg-title' }, svg).textContent = 'Network diagram: 644 to 512 to 256 to 128 to 3';
+  el('desc', { id: 'mlp-svg-desc' }, svg).textContent = 'Five layers drawn left to right with a few representative nodes each: 644 inputs, three hidden layers of 512, 256 and 128 units, and 3 outputs for fold, check/call and bet/raise. Lines show the fully connected weights between layers.';
   const gEdges = el('g', { class: 'mlp-edges' }, svg);
   const gPulses = el('g', { class: 'mlp-pulses' }, svg);
   const gNodes = el('g', { class: 'mlp-nodes' }, svg);
 
-  const xs = [50, 175, 300, 410];
+  const xs = [48, 142, 236, 330, 420];
   const nodePos = LAYERS.map((layer, li) => {
     const top = 46;
     const bottom = H - 58;
     const n = layer.shown;
-    const gap = li === 3 ? 62 : Math.min(30, (bottom - top) / (n - 1 + 1.4));
-    const span = gap * (n - 1) + (li < 3 ? gap * 1.4 : 0);
+    const gap = li === OUT ? 62 : Math.min(30, (bottom - top) / (n - 1 + 1.4));
+    const span = gap * (n - 1) + (li < OUT ? gap * 1.4 : 0);
     const y0 = (top + bottom) / 2 - span / 2;
     return Array.from({ length: n }, (_, i) => {
-      const extra = li < 3 && i === n - 1 ? gap * 1.4 : 0; // room for the ellipsis before the last node
+      const extra = li < OUT && i === n - 1 ? gap * 1.4 : 0; // room for the ellipsis before the last node
       return { x: xs[li], y: y0 + i * gap + extra };
     });
   });
 
   // Edges between consecutive layers.
   const edges = [];
-  for (let li = 0; li < 3; li += 1) {
+  for (let li = 0; li < OUT; li += 1) {
     for (const a of nodePos[li]) {
       for (const b of nodePos[li + 1]) {
         el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, gEdges);
@@ -60,21 +63,23 @@ export function mountMlp(root, { reducedMotion }) {
   const outputNodes = [];
   LAYERS.forEach((layer, li) => {
     nodePos[li].forEach((p, i) => {
-      const c = el('circle', { cx: p.x, cy: p.y, r: li === 3 ? 13 : 8, class: li === 3 ? `mlp-node mlp-node--out mlp-node--a${i}` : 'mlp-node' }, gNodes);
-      if (li === 3) outputNodes.push(c);
-      if (li === 3) {
+      const c = el('circle', { cx: p.x, cy: p.y, r: li === OUT ? 13 : 8, class: li === OUT ? `mlp-node mlp-node--out mlp-node--a${i}` : 'mlp-node' }, gNodes);
+      if (li === OUT) outputNodes.push(c);
+      if (li === OUT) {
         const t = el('text', { x: p.x + 22, y: p.y + 5, class: 'mlp-out-label' }, gNodes);
         t.textContent = layer.names[i];
       }
     });
-    if (li < 3) {
+    if (li < OUT) {
       const pts = nodePos[li];
       const ey = (pts[pts.length - 2].y + pts[pts.length - 1].y) / 2;
       [-7, 0, 7].forEach((dy) => el('circle', { cx: xs[li], cy: ey + dy, r: 1.8, class: 'mlp-ellipsis' }, gNodes));
     }
-    const label = el('text', { x: xs[li], y: H - 22, 'text-anchor': li === 3 ? 'start' : 'middle', class: 'mlp-layer-label' }, gNodes);
-    if (li === 3) label.setAttribute('x', String(xs[li] - 14));
-    label.textContent = layer.label;
+    const lx = li === OUT ? xs[li] - 14 : xs[li];
+    const label = el('text', { x: lx, y: H - 26, 'text-anchor': li === OUT ? 'start' : 'middle', class: 'mlp-layer-label' }, gNodes);
+    layer.label.forEach((line, k) => {
+      el('tspan', { x: lx, dy: k ? 14 : 0 }, label).textContent = line;
+    });
   });
   netHost.appendChild(svg);
 
@@ -92,7 +97,7 @@ export function mountMlp(root, { reducedMotion }) {
   function newPath() {
     let a = pick(nodePos[0]);
     const path = [a];
-    for (let li = 1; li < 4; li += 1) { a = pick(nodePos[li]); path.push(a); }
+    for (let li = 1; li <= OUT; li += 1) { a = pick(nodePos[li]); path.push(a); }
     return path;
   }
   pulses.forEach((p) => { p.path = newPath(); });
@@ -103,7 +108,7 @@ export function mountMlp(root, { reducedMotion }) {
     last = now;
     for (const p of pulses) {
       p.t += dt * p.speed;
-      if (p.t >= 3) { p.t = 0; p.path = newPath(); }
+      if (p.t >= OUT) { p.t = 0; p.path = newPath(); }
       const seg = Math.floor(p.t);
       const f = p.t - seg;
       const e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;

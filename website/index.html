@@ -115,7 +115,7 @@
   <figure class="pipeline" data-pipeline-static>
     <svg class="pipeline-wide" viewBox="0 0 1100 160" role="img" aria-labelledby="pw-title pw-desc" xmlns="http://www.w3.org/2000/svg">
       <title id="pw-title">Training and inference pipeline</title>
-      <desc id="pw-desc">Seven steps from left to right: 1, PHH and PHHS hand histories; 2, parse and deduplicate source hands; 3, replay hands into pre-action decision states; 4, encode each state as a feature vector of 444, 544 or 644 values depending on the number of seats, plus a legal-action mask and a label; 5, a multilayer perceptron with layers D, 256, 128 and 3, where D is the feature count (644 for the ten-seat human default); 6, the validation-selected checkpoint; 7, probabilities over the legal actions.</desc>
+      <desc id="pw-desc">Seven steps from left to right: 1, PHH and PHHS hand histories; 2, parse and deduplicate source hands; 3, replay hands into pre-action decision states; 4, encode each state as a feature vector of 444, 544 or 644 values depending on the number of seats, plus a legal-action mask and a label; 5, a multilayer perceptron with three hidden layers of 512, 256 and 128 units and 3 outputs, D-512-256-128-3, where D is the feature count (444 for the robot model, 644 for the human model); 6, the validation-selected checkpoint; 7, probabilities over the legal actions.</desc>
       <rect class="dg-box" x="2" y="10" width="136" height="140" rx="6"/>
       <text class="dg-step" x="16" y="36">01</text>
       <text class="dg-text" x="16" y="72">PHH / PHHS</text>
@@ -148,7 +148,8 @@
       <rect class="dg-box dg-box--key" x="642" y="10" width="136" height="140" rx="6"/>
       <text class="dg-step" x="656" y="36">05</text>
       <text class="dg-text dg-text--strong" x="656" y="72">MLP</text>
-      <text class="dg-text" x="656" y="91">D-256-128-3</text>
+      <text class="dg-text" x="656" y="91">3 hidden layers</text>
+      <text class="dg-text" x="656" y="110">512 / 256 / 128</text>
       <path class="dg-arrow" d="M781 80 H793"/>
       <path class="dg-head" d="M798 80 l-7 -5 v10 z"/>
       <rect class="dg-box" x="802" y="10" width="136" height="140" rx="6"/>
@@ -167,7 +168,7 @@
 
     <svg class="pipeline-tall" viewBox="0 0 340 580" role="img" aria-labelledby="pt-title pt-desc" xmlns="http://www.w3.org/2000/svg">
       <title id="pt-title">Training and inference pipeline</title>
-      <desc id="pt-desc">Seven steps from top to bottom: 1, PHH and PHHS hand histories; 2, parse and deduplicate source hands; 3, replay hands into pre-action decision states; 4, encode each state as a feature vector of 444, 544 or 644 values depending on the number of seats, plus a legal-action mask and a label; 5, a multilayer perceptron with layers D, 256, 128 and 3, where D is the feature count (644 for the ten-seat human default); 6, the validation-selected checkpoint; 7, probabilities over the legal actions.</desc>
+      <desc id="pt-desc">Seven steps from top to bottom: 1, PHH and PHHS hand histories; 2, parse and deduplicate source hands; 3, replay hands into pre-action decision states; 4, encode each state as a feature vector of 444, 544 or 644 values depending on the number of seats, plus a legal-action mask and a label; 5, a multilayer perceptron with three hidden layers of 512, 256 and 128 units and 3 outputs, D-512-256-128-3, where D is the feature count (444 for the robot model, 644 for the human model); 6, the validation-selected checkpoint; 7, probabilities over the legal actions.</desc>
       <rect class="dg-box" x="20" y="10" width="300" height="56" rx="6"/>
       <text class="dg-step" x="36" y="43">01</text>
       <text class="dg-text" x="68" y="43">PHH / PHHS hand histories</text>
@@ -192,7 +193,7 @@
       <path class="dg-head" d="M170 342 l-5 -7 h10 z"/>
       <rect class="dg-box dg-box--key" x="20" y="346" width="300" height="56" rx="6"/>
       <text class="dg-step" x="36" y="379">05</text>
-      <text class="dg-text" x="68" y="379">MLP D-256-128-3</text>
+      <text class="dg-text" x="68" y="379">MLP D-512-256-128-3</text>
       <path class="dg-arrow" d="M170 405 V421"/>
       <path class="dg-head" d="M170 426 l-5 -7 h10 z"/>
       <rect class="dg-box" x="20" y="430" width="300" height="56" rx="6"/>
@@ -223,7 +224,7 @@
         <button class="pipe-tab" type="button" role="tab" id="pipe-tab-4" aria-controls="pipe-panel-4" aria-selected="false" tabindex="-1"><span class="pipe-num">04</span><span class="pipe-name">444 / 544 / 644 features</span></button>
       </li>
       <li class="pipe-stage" role="presentation">
-        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-5" aria-controls="pipe-panel-5" aria-selected="false" tabindex="-1"><span class="pipe-num">05</span><span class="pipe-name">MLP D-256-128-3</span></button>
+        <button class="pipe-tab" type="button" role="tab" id="pipe-tab-5" aria-controls="pipe-panel-5" aria-selected="false" tabindex="-1"><span class="pipe-num">05</span><span class="pipe-name">MLP 512 / 256 / 128</span></button>
       </li>
       <li class="pipe-stage" role="presentation">
         <button class="pipe-tab" type="button" role="tab" id="pipe-tab-6" aria-controls="pipe-panel-6" aria-selected="false" tabindex="-1"><span class="pipe-num">06</span><span class="pipe-name">Checkpoint</span></button>
@@ -261,14 +262,16 @@
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-5" aria-labelledby="pipe-tab-5" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 5 of 7</p>
         <h3>Multilayer perceptron</h3>
-        <p>Linear(D, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3), where D is 444, 544 or 644. With these default widths: 147,203, 172,803 or 198,403 trainable parameters (2, 6 or 10 seats). No recurrent state, attention, dropout or batch normalization.</p>
+        <p>The final models have three hidden layers: Linear(D, 512), ReLU, Linear(512, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3). D is 444 for the 2-seat robot model and 644 for the 10-seat human model. That gives 392,451 and 494,851 trainable parameters, including biases. No recurrent state, attention, dropout or batch normalization.</p>
+        <p>CLI defaults: two hidden layers (256, 128), which give 147,203, 172,803 or 198,403 parameters with 2, 6 or 10 seats.</p>
         <p><a class="arrow-link" href="methodology.html#mlp-demo">See the network and masking demo</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-6" aria-labelledby="pipe-tab-6" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 6 of 7</p>
         <h3>Validation-selected checkpoint</h3>
         <p>The checkpoint with the lowest validation loss is saved as <code>best.pt</code> and evaluated once on the test split.</p>
-        <p>Defaults: Adam (learning rate 0.001), batch size 64, early stopping after 5 epochs without improvement. The full runs changed some of these.</p>
+        <p>Final runs: Adam with learning rate <span data-src="robot:training.learning_rate" data-fmt="raw">0.0003</span>, batch size <span data-src="robot:training.batch_size" data-fmt="int">2,048</span>, up to <span data-src="robot:training.epochs" data-fmt="int">20</span> epochs, early stopping after <span data-src="robot:training.patience" data-fmt="int">5</span> epochs without improvement, seed <span data-src="robot:training.seed" data-fmt="int">42</span>.</p>
+        <p>CLI defaults: learning rate 0.001, batch size 64. Epochs, patience and seed default to the same values as the final runs.</p>
         <p><a class="arrow-link" href="methodology.html#training">Methodology: training</a></p>
       </div>
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-7" aria-labelledby="pipe-tab-7" tabindex="0" hidden>
@@ -287,8 +290,8 @@
   <dl class="facts">
     <div><dt data-countup>3</dt><dd>actions: fold, check/call, bet/raise</dd></div>
     <div><dt data-countup>444 / 544 / 644</dt><dd>input features with 2, 6 or 10 seats (20 history actions)</dd></div>
-    <div><dt data-countup>256 / 128</dt><dd>default hidden units in the MLP (two hidden layers); the full runs used three: 512, 256, 128</dd></div>
-    <div><dt data-countup>198,403</dt><dd>trainable parameters with the ten-seat human default (147,203 with 2 seats, 172,803 with 6)</dd></div>
+    <div><dt data-countup>512 / 256 / 128</dt><dd>hidden units in the final MLP (three hidden layers); the CLI default is two layers, 256 and 128</dd></div>
+    <div><dt data-countup>392,451 / 494,851</dt><dd>trainable parameters in the final robot model (444 inputs) and human model (644 inputs)</dd></div>
     <div><dt data-countup>82</dt><dd>automated tests in the documented verification</dd></div>
     <div><dt><span data-src="robot:test.accuracy" data-fmt="pct2">73.24%</span> / <span data-src="human:test.accuracy" data-fmt="pct2">79.19%</span></dt><dd>test accuracy of the full robot and human runs, which measures imitation (not win rate); the two are <a href="results.html#caveats">not directly comparable</a></dd></div>
   </dl>
