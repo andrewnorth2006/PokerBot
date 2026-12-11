@@ -269,6 +269,8 @@ def play_tab(policy, info=None):
     a, b, c = st.columns([1, 1, 2], vertical_alignment='bottom')
     stack_bb = a.number_input('Stack (BB)', 10, 1000, 100)
     seed = b.number_input('Seed', 0, value=42)
+    # Streamlit reruns this function on every interaction. Keep the active
+    # hand in session state and reset it when the selected model changes.
     if c.button('New session', width='stretch') or 'game' not in ss or ss.policy_id != id(policy):
         ss.update(policy_id=id(policy), stack_bb=stack_bb, seed=seed, hand_number=0, total=0, completed=0,
                   rng=random.Random(seed + 1), session=ss.get('session', 0) + 1)
@@ -296,6 +298,8 @@ def play_tab(policy, info=None):
                 probabilities_panel(policy.predict(state), mask, policy, 'No prediction for this spot.', info)
         else:
             result = game.result()
+            # The completed hand remains visible across reruns; count its
+            # payoff once, then wait for the user to start the next hand.
             if not ss.counted:
                 ss.total += result['payoffs'][human]
                 ss.completed += 1

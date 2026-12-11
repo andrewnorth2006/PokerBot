@@ -19,6 +19,8 @@ def recover_hole_cards(hand: dict) -> list[list[str] | None]:
     """
     validate_variant((hand.get('metadata') or {}).get('variant'))
     count = len(hand['starting_stacks'])
+    # Scan the full log first so an early decision can use cards revealed at
+    # showdown. Replay later exposes only that decision maker's own cards.
     observed = [set() for _ in range(count)]
     board = []
     for index, raw in enumerate(hand['actions']):

@@ -66,6 +66,8 @@ def parse_hands(raw_data: str, file_path: str | Path) -> list[dict]:
     if not document:
         raise ValueError(f"{file_path}: no hands found")
 
+    # Standalone hands have fields at the top level; PHHS files put each hand
+    # under a numbered TOML table. The extension alone does not distinguish them.
     core_fields = {"variant", "starting_stacks", "actions", "blinds_or_straddles"}
     records = [(None, document)] if core_fields.intersection(document) else document.items()
     hands = []

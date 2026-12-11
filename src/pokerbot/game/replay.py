@@ -13,6 +13,8 @@ def generate_states(hand: dict) -> list[PokerState]:
     required; hands without any complete known holding return an empty list.
     """
     states = []
+    # Card recovery looks ahead in the log, but snapshots below are taken from
+    # the state at each action, before any future board or betting event.
     known_cards = recover_hole_cards(hand)
     if not any(known_cards):
         return states
@@ -34,6 +36,8 @@ def generate_states(hand: dict) -> list[PokerState]:
             hand_id = (hand.get("metadata") or {}).get("hand_id", "<unknown>")
             raise ValueError(f"Hand {hand_id}, action {action_index} ({raw_action!r}): {exc}") from exc
         
+        # Capture the input before applying the observed action. Applying it
+        # first would leak the answer into the pot, bets, and action history.
         if _is_training_decision(game_state, action):
 
             poker_state = create_poker_state(
@@ -171,6 +175,7 @@ def _derive_player_position(game_state: GameState, hand: dict,  player: int) -> 
             
                 
 
+# Copy the pre-action table state and attach the action as a separate label.
 def create_poker_state(hand: dict, game_state: GameState, action: dict, decision_index: int) -> PokerState:
     ta = TargetAction(action = action['action'], amount = action['amount'])
     action_player = action['player']

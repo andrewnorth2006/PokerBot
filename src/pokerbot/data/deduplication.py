@@ -75,6 +75,8 @@ def deduplicate_hands(hands: Iterable[dict], *, report: DeduplicationReport | No
     report = report if report is not None else DeduplicationReport()
     if report.input_hands or report.unique_hands or report.duplicates:
         raise ValueError('Use a fresh DeduplicationReport for each input batch')
+    # Finish the entire pass before returning hands: a conflicting copy near
+    # the end must invalidate the run before any labels are consumed.
     seen = {}
     for hand in hands:
         report.input_hands += 1

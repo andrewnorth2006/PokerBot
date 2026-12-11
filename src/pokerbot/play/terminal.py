@@ -89,6 +89,8 @@ def benchmark(policy, *, hands=1000, opponent='calling', stack_bb=100, seed=42):
     if hands < 2 or hands % 2:
         raise ValueError('Benchmark hands must be a positive even number (paired seat swaps)')
     payoffs, pair_means = [], []
+    # Replay each deck with the model in both seats to reduce position and
+    # deal noise in the reported big-blinds-per-100 estimate.
     for pair in range(hands // 2):
         pair_values = []
         for seat in (0, 1):

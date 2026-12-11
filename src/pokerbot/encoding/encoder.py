@@ -39,8 +39,8 @@ def state_to_numeric(
 
     big_blind is the hand's original big blind, not its current largest bet.
     """
-    # TODO: Validate positive big_blind/max_players, nonnegative history_length,
-    # matching player-array lengths, a valid hero seat, and known hero cards.
+    # Keep the hero first in every seat-based block so equivalent table
+    # positions use the same relative layout across hands.
     seat_order = get_seat_order(state.player, len(state.stacks))
 
     features = [

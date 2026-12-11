@@ -101,6 +101,8 @@ def feature_layout(config: EncodingConfig = DEFAULT_CONFIG) -> tuple[list[dict],
 
     Derived from the config and encoder constants; checked against config.feature_count.
     """
+    # Keep these labels in the same order as the encoder so a heatmap cell can
+    # be traced back to the numeric input the model received.
     n, k = config.max_players, config.history_length
     blocks = [(f'cards: {name}', [f'{name} {card}' for card in CARDS])
               for name in ('hole', 'flop', 'turn', 'river')]

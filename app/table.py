@@ -49,6 +49,8 @@ def table_from_state(state: PokerState) -> dict:
 
 def table_from_game(game: HeadsUpGame, human: int, hand_id: str) -> dict:
     """Play view of a HeadsUpGame (seat 1 is the button/SB); the bot's cards show only at showdown."""
+    # This is the browser payload. Hide the bot's actual cards until showdown,
+    # including during folds, so the UI cannot reveal them ahead of play.
     s = game.state
     order = [human, 1 - human]
     result = game.result() if game.finished else None

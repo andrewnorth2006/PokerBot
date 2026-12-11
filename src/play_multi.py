@@ -66,7 +66,7 @@ class MultiPlayerGame(HeadsUpGame):
 
     def observation(self):
         # The base observation's arrays and legal actions come from PokerKit.
-        # Replace all three heads-up position fields before encoding the state.
+        # Replace the heads-up position fields before encoding the state.
         state = super().observation()
         if state is not None:
             state.offset_from_button = (state.player - self.button) % self.player_count

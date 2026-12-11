@@ -61,6 +61,8 @@ class HeadsUpGame:
         return [repr(cards[0]) for cards in self.state.board_cards]
 
     def observation(self):
+        # Construct a new view for the actor only. The other player's hole
+        # cards remain in PokerKit's state and never enter the policy input.
         if self.finished:
             return None
         s = self.state
@@ -92,6 +94,8 @@ class HeadsUpGame:
             raise ValueError(f'Illegal action: {action}; available: {observation.legal_actions}')
         if action != 'cbr' and amount is not None:
             raise ValueError('Only raises accept an amount')
+        # Raises use a raise-to total. Bot turns get that amount from the
+        # sizing rule; human turns provide it through the play controls.
         if action == 'cbr':
             if type(amount) is not int or not observation.min_raise_to <= amount <= observation.max_raise_to:
                 raise ValueError(f'Raise to an integer from {observation.min_raise_to} to {observation.max_raise_to}')

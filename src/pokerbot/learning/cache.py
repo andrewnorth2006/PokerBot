@@ -162,7 +162,8 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
             else:
                 db.execute('INSERT INTO settings VALUES (?)', (json.dumps(options),))
                 db.commit()
-            # Only files referenced by committed DB transactions are valid.
+            # A crash can leave shard files behind before SQLite commits their
+            # names. Remove those files before continuing a resumed build.
             for path in output_dir.glob('*.pt.gz'):
                 if db.execute('SELECT 1 FROM shards WHERE name=?', (path.name,)).fetchone() is None:
                     path.unlink()
@@ -195,6 +196,8 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
                     if previous[0] != digest:
                         raise ValueError(f'Previously processed source changed: {path}')
                     continue
+                # Keep the whole source file in one transaction. If a later hand
+                # fails, none of that file's duplicate or split rows survive.
                 buffers = {split: [] for split in SPLITS}
                 written = []
                 try:
@@ -241,6 +244,8 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
                         db.execute('INSERT INTO files VALUES (?, ?)', (str(path), digest))
                         db.execute('DELETE FROM skipped_files WHERE path=?', (str(path),))
                 except BaseException as exc:
+                    # SQLite rolls back the rows; shards are separate files and
+                    # need their own cleanup before a retry or error return.
                     for name in written:
                         (output_dir / name).unlink(missing_ok=True)
                     if skip_file_errors and isinstance(exc, ValueError):
@@ -277,6 +282,8 @@ def build_cache(source, output_dir, *, config, dataset_profile='standard', split
             report['missing_training_actions'] = [a for a, n in report['splits']['train']['action_counts'].items() if not n]
             shards = [{'file': name, 'split': split, 'count': count}
                       for name, split, count in db.execute('SELECT name, split, count FROM shards ORDER BY rowid')]
+            # Training sees a cache only after every selected source file and
+            # split has passed these checks.
             manifest = {'cache_version': CACHE_VERSION, 'options': options, 'dataset': report, 'shards': shards}
             atomic_json(output_dir / 'manifest.json', manifest)
             return manifest
@@ -318,6 +325,7 @@ class ShardBatches(IterableDataset):
         self.epoch = epoch
 
     def __iter__(self):
+        # Assign whole shards to workers so no batch is yielded twice.
         shards = list(enumerate(self.shards))
         if self.split == 'train':
             random.Random(f'{self.seed}:{self.epoch}').shuffle(shards)

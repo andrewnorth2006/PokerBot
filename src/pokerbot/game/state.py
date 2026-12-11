@@ -44,7 +44,7 @@ class PokerState:
 
     # Acting player identifier and table position (for example, button or blind).
     player: int
-    #Int and String representation of position
+    # Numeric button offset for the model and a readable position for reports.
     offset_from_button: int
     position: str
 
@@ -75,7 +75,7 @@ class PokerState:
 
     # Observed action used as the training label; None when no label is attached.
     target: TargetAction | None = None
-    #Metadata on the hand
+    # Source details and normalization values; these are not model features.
     metadata: dict[str, Any] = field(default_factory=dict)
     # Raw raise-to bounds; None when raising is unavailable. These are not
     # additional encoder features. A short all-in may make both bounds equal.
@@ -175,14 +175,14 @@ class GameState:
         state._advance_turn(0 if len(stacks) == 2 else 1)
         return state
 
-    # checks to see what the current largest bet on the board is
+    # Current street wager, including the opening blind when it was short.
     def current_bet(self) -> int | float:
         # A short big blind does not lower the opening wager when two players
         # still have chips available to contest further betting.
         floor = self.big_blind if self.street == "preflop" and len(self._can_act()) > 1 else 0
         return max(max(self.bets), floor)
 
-    # checks to see much much a player needs to bet to call the largest bet
+    # Amount owed by this player before limiting a call to their remaining stack.
     def to_call(self, player: int) -> int | float:
         # The raw amount owed, before the remaining-stack cap is applied.
         return max(0, _chip_sum(self.current_bet(), -self.bets[player]))
@@ -191,6 +191,7 @@ class GameState:
         return [p for p, active in enumerate(self.active_players) if active and self.stacks[p] > 0]
 
     def _refresh_pending(self) -> None:
+        # Once nobody can contest another wager, no more betting turns are due.
         available = self._can_act()
         self.pending_players.intersection_update(available)
         if sum(self.active_players) <= 1:
@@ -293,6 +294,7 @@ class GameState:
         self.hole_cards[player] = cards
 
     def _apply_cbr(self, player: int, bet: int | float):
+        # PHH records a raise-to total. History stores only chips added now.
         previous_bet = self.current_bet()
         chips_bet = _chip_sum(bet, -self.bets[player])
 
@@ -301,6 +303,8 @@ class GameState:
         
         self.bets[player] = bet
         increment = _chip_sum(bet, -previous_bet)
+        # A short all-in can increase the wager without resetting the minimum
+        # full-raise size for players who have already acted.
         if increment >= self.last_full_raise:
             self.last_full_raise = increment
         self.acted_at[player] = bet

@@ -35,6 +35,8 @@ def hand_split(source_hand_key: str, *, seed: int = 42,
     validate_split_fractions(validation_fraction, test_fraction)
     if not isinstance(source_hand_key, str) or not source_hand_key:
         raise ValueError('Splitting requires a nonempty source_hand_key')
+    # Split the source hand once, never its individual decisions. This keeps
+    # different streets of the same hand out of each other's evaluation split.
     digest = hashlib.sha256(f'{seed}:{source_hand_key}'.encode()).digest()
     fraction = int.from_bytes(digest[:8], 'big') / (1 << 64)
     if fraction < test_fraction:

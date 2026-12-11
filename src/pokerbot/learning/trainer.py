@@ -82,6 +82,8 @@ def masked_logits(logits: torch.Tensor, legal_masks: torch.Tensor) -> torch.Tens
         raise ValueError('A decision must have at least one legal action')
     if not torch.isfinite(logits).all():
         raise ValueError('Model produced nonfinite logits')
+    # A zero probability is enforced by the mask, not left for the network to
+    # learn from examples of each possible table situation.
     return logits.masked_fill(~legal_masks, float('-inf'))
 
 
@@ -246,6 +248,8 @@ def run_training(
 
     manifest_digest = None
     if cache:
+        # Cached runs stream shards. Smaller raw runs keep their split tensors
+        # in memory; both routes use the same trainer and action masking.
         manifest = read_cache(source, config=config, dataset_profile=dataset_profile)
         manifest_digest = hashlib.sha256((Path(source) / 'manifest.json').read_bytes()).hexdigest()
         dataset_report = manifest['dataset']
@@ -288,6 +292,8 @@ def run_training(
     best_loss, best_epoch, best_validation = math.inf, 0, None
     start_epoch = 1
     if resume:
+        # Restore optimizer and random states as well as weights so the next
+        # completed epoch starts from the saved training state.
         saved = torch.load(resume_path, map_location='cpu', weights_only=True)
         saved_options = dict(saved['training_options'])
         saved_options.setdefault('save_every', 0)  # Older runs did not save epoch snapshots.
@@ -334,6 +340,8 @@ def run_training(
               f'train_accuracy={accuracy:.3f}, '
               f'validation_loss={validation["loss"]:.4f}, '
               f'validation_accuracy={validation["accuracy"]:.3f}', flush=True)
+        # Model selection uses validation loss. The test split is read only
+        # after training has ended and the selected checkpoint is reloaded.
         if validation['loss'] < best_loss:
             previous_best = f'{best_loss:.6f}' if math.isfinite(best_loss) else 'none'
             best_loss, best_epoch, best_validation = validation['loss'], epoch, validation
@@ -350,6 +358,8 @@ def run_training(
                             validation=validation, training_options=training_options)
             print(f'Epoch checkpoint: {snapshot_path}', flush=True)
         if cache:
+            # last.pt is for resuming; best.pt and numbered snapshots contain
+            # inference weights without optimizer state.
             saved = {'resume_version': 1, 'epoch': epoch, 'training_options': training_options,
                      'encoding_config': config.to_dict(), 'model_state_dict': model.state_dict(),
                      'optimizer_state_dict': optimizer.state_dict(), 'history': history,
