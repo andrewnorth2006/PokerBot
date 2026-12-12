@@ -167,7 +167,7 @@ the model's accuracy minus that share.
 
 Missing information is marked in the pages with a highlighted `mark` element of class `todo`. Find them with `rg -n 'mark class=.todo.' website/*.html`.
 
-Only one placeholder is left: the paper link on `team.html`, because the final paper is not finished.
+No placeholders are left. The paper link on `team.html` now points to the final paper PDF in `assets/paper/pokerbot-paper.pdf`.
 
 ## Hosting
 
