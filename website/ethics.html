@@ -34,29 +34,20 @@
   <main id="main" tabindex="-1">
 <div class="container">
   <header class="page-head">
-    <div class="page-head-grid">
-      <div class="page-head-text">
   <p class="eyebrow">Ethics</p>
   <h1>Ethics and responsible use</h1>
   <p class="lede">Predicting poker actions raises questions of gambling, fairness to other players, and the privacy of players in the data.</p>
-      </div>
-      <div class="page-head-aside">
-  <p class="small callout"><span class="tag">Documented</span> stated in or checkable from the repository. <span class="tag tag--proposal">Team proposal</span> the team's position or recommendation, not enforced by the code.</p>
-      </div>
-    </div>
   </header>
 
 
   <section aria-labelledby="misuse">
     <h2 id="misuse">1. Gambling and real-money misuse</h2>
-    <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
-    <p>A poker action model could drive an automated player on a real-money site, giving its operator an unfair advantage over human opponents and facilitating fraud or collusion.</p>
+    <p>A poker action model could drive an automated player on a real-money site, giving its operator an unfair advantage over human opponents and making fraud or collusion easier.</p>
     <p>Real-money poker sites set rules against bots. PokerStars' <a href="https://www.pokerstars.com/poker/room/prohibited/" rel="noopener">Third Party Tools and Services Policy</a> prohibits at all times any tool that plays without human intervention (a "bot") and any tool that gives real-time advice on what action to take. We did not review the rules of other sites.</p>
   </section>
 
   <section aria-labelledby="scope">
     <h2 id="scope">2. Why the risk is limited, but not zero</h2>
-    <p class="tag-line"><span class="tag">Documented</span></p>
     <ul>
       <li>It imitates recorded human or robot actions and is not trained to win.</li>
       <li>It predicts 3 action classes, with no bet-size output.</li>
@@ -69,40 +60,37 @@
   <section aria-labelledby="mitigations">
     <h2 id="mitigations">3. Mitigations</h2>
     <ul>
-      <li><span class="tag">Documented</span> The code only plays in a local PokerKit-based environment (<code>src/pokerbot/play/</code>), used by the terminal games and the Streamlit app, with no integration with real-money sites and no bet-sizing head.</li>
-      <li><span class="tag">Documented</span> No Python file in <code>src/</code>, <code>app/</code> or <code>main.py</code> imports a network, socket, browser-automation or screen-reading library. The requirements files list only PyTorch, PokerKit, Streamlit and Plotly.</li>
-      <li><span class="tag">Documented</span> Repository docs state the data and evaluation limitations.</li>
-      <li><span class="tag tag--proposal">Team proposal</span> The project is framed as research and education.</li>
-      <li><span class="tag">Documented</span> The repository is public and includes the trained checkpoints. It is not packaged as a tool for any poker site, and it has no license file.</li>
+      <li>The code only plays in a local PokerKit-based environment (<code>src/pokerbot/play/</code>), used by the terminal games and the Streamlit app, with no integration with real-money sites and no bet-sizing head.</li>
+      <li>No Python file in <code>src/</code>, <code>app/</code> or <code>main.py</code> imports a network, socket, browser-automation or screen-reading library. The requirements files list only PyTorch, PokerKit, Streamlit and Plotly.</li>
+      <li>Repository docs state the data and evaluation limitations.</li>
+      <li>The project is framed as research and education.</li>
+      <li>The repository is public and includes the trained checkpoints. It is not packaged as a tool for any poker site, and it has no license file.</li>
     </ul>
     <div class="callout">
-      <p class="callout-title">Our recommendation <span class="tag tag--proposal">Team proposal</span></p>
+      <p class="callout-title">Our recommendation</p>
       <p>Do not use this model with real money, or against real players without telling them. Follow the rules of any site or game.</p>
     </div>
   </section>
 
   <section aria-labelledby="privacy">
     <h2 id="privacy">4. Data and privacy</h2>
-    <p><span class="tag">Documented</span> The hands come from a public research dataset (<a href="data.html#source">Data</a>), licensed CC BY 4.0 on Zenodo. The dataset describes the HandHQ logs as anonymized. We did not independently verify what that anonymization covers (<a href="data.html#license">details</a>).</p>
-    <p><span class="tag">Documented</span> The training pipeline does not filter labels by player name.</p>
-    <p><span class="tag tag--proposal">Team proposal</span> The team should not try to identify or profile individual players.</p>
+    <p>The hands come from a public research dataset (<a href="data.html#source">Data</a>), licensed CC BY 4.0 on Zenodo. The dataset describes the HandHQ logs as anonymized. We did not independently verify what that anonymization covers (<a href="data.html#license">details</a>).</p>
+    <p>The training pipeline does not filter labels by player name.</p>
+    <p>The team should not try to identify or profile individual players.</p>
   </section>
 
   <section aria-labelledby="bias">
     <h2 id="bias">5. Bias in the data</h2>
-    <p class="tag-line"><span class="tag">Documented</span></p>
     <p>Only decisions with known hole cards qualify, skewing the data toward players whose hands are revealed (see <a href="data.html">Data</a>). We make no claims about how players in general behave.</p>
   </section>
 
   <section aria-labelledby="gambling">
     <h2 id="gambling">6. Responsible gambling</h2>
-    <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
     <p>Poker carries financial and addiction risk. Nothing in this project is gambling advice.</p>
   </section>
 
   <section aria-labelledby="transparency">
     <h2 id="transparency">7. Transparency</h2>
-    <p class="tag-line"><span class="tag tag--proposal">Team proposal</span></p>
     <p>Each result names its run and caveats. Earlier runs are labeled pilot or historical.</p>
   </section>
 </div>
@@ -111,7 +99,6 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>

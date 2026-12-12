@@ -61,7 +61,7 @@
   <section aria-labelledby="preprocessing">
     <h2 id="preprocessing">1. Preprocessing</h2>
     <p>Hand histories are parsed, validated, deduplicated and replayed action by action. The pipeline takes a snapshot just before each decision by a player whose two hole cards are known.</p>
-    <p>Two eligibility profiles share this path: <code>robot-headsup</code> for heads-up robot hands and <code>standard</code> for human hands. A seeded hash assigns hands to train, validation and test sets, so no hand spans two splits. Both rules are on the <a href="data.html#eligibility">Data page</a>.</p>
+    <p>Two eligibility profiles share this path: <code>robot-headsup</code> for heads-up robot hands and <code>standard</code> for human hands. A seeded hash assigns hands to train, validation and test sets, so no hand spans two splits. The <a href="data.html#eligibility">Data page</a> covers both rules.</p>
     <p>Large corpora go through a <a href="#cache">prepared cache</a>.</p>
   </section>
 
@@ -80,11 +80,11 @@
     <p><code>4 &times; 52 + 4 + 5 &times; max_players + 2 + history_length &times; (max_players + 9)</code></p>
     <ul>
       <li><code>train_robot.py</code> (heads-up robots): always 2 seats, 444 features.</li>
-      <li><code>train_human.py</code>: 10 seats (644 features) unless <code>--max-players 6</code> gives 6 seats (544). The full human run uses 644. 544 is a real encoder width that the full human run does not use.</li>
+      <li><code>train_human.py</code>: 10 seats (644 features) unless <code>--max-players 6</code> gives 6 seats (544). The full human run uses 644. The encoder supports the 544 layout, but the full human run does not use it.</li>
       <li>Cached training (<code>--cache</code>) restores the configuration the cache was prepared with.</li>
       <li>The shared encoder and the <code>run_training</code> Python API default to six seats.</li>
     </ul>
-    <p>Player capacity does not filter on the number of players; a six-player population has to be selected from the source data separately.</p>
+    <p>Player capacity does not filter hands by player count. To train only on six-player tables, you have to select those hands from the source data yourself.</p>
 
     <div class="table-wrap" role="region" aria-labelledby="layout-caption" tabindex="0">
       <table>
@@ -111,11 +111,11 @@
       <li><strong>History.</strong> The most recent <code>history_length</code> player betting actions, oldest to newest, left-padded with zero slots. Dealer events and showdown reveals take no slot. Slots are 11, 15 or 19 values wide for 2, 6 or 10 seats. The presence flag tells a padded slot from a real check.</li>
       <li><strong>Bet size.</strong> An in-memory bet/raise size target is the raise-to total in big blinds. The training loop does not use it, the disk cache does not store it, and the network has no size head. Cached examples hold float32 feature vectors, integer action labels and boolean legal-action masks.</li>
       <li><strong>Consistency.</strong> Encoding settings are stored with in-memory examples, the cache manifest and the saved model; training and inference must match. Training from a prepared cache restores its configuration and rejects conflicting explicit settings.</li>
-      <li><strong>Identifiers.</strong> The hand ID, decision index and similar identifiers stay out of the feature vector: as metadata in memory, and in SQLite (hand provenance, diagnostics) and the manifest (configuration) on disk.</li>
+      <li><strong>Identifiers.</strong> The hand ID, decision index and similar identifiers are never features. They are kept as metadata in memory, and on disk in SQLite (hand provenance, diagnostics) and the manifest (configuration).</li>
     </ul>
 
     <h3 id="worked-example">Worked example</h3>
-    <p>Test hand <code>FULL_HAND</code> in <code>tests/test_state_pipeline.py</code>: 3 players, big blind 100. In the first decision, player 3 (the button) raises preflop to 300 holding 9d 9h. This table uses the ten-seat layout (644 features), as the explorer does.</p>
+    <p>Test hand <code>FULL_HAND</code> in <code>tests/test_state_pipeline.py</code>: 3 players, big blind 100. In the first decision, player 3 (the button) raises preflop to 300 holding 9d 9h. It is encoded with the ten-seat layout (644 features), the same one the explorer uses.</p>
     <div class="table-wrap" role="region" aria-labelledby="example-caption" tabindex="0">
       <table>
         <caption id="example-caption">Encoded first decision of the test hand (10 seats, 644 features)</caption>
@@ -135,7 +135,7 @@
       </table>
     </div>
     <h3 id="six-seat-example">The same hand with six seats (544 features)</h3>
-    <p>This shows how the six-seat layout pads unused seats; it is not a heads-up robot example.</p>
+    <p>With six seats, the unused seats are padded with zeros. This is not a heads-up robot example.</p>
     <div class="table-wrap" role="region" aria-labelledby="six-caption" tabindex="0">
       <table>
         <caption id="six-caption">The test hand encoded with 6 seats and 20 history actions</caption>
@@ -214,7 +214,7 @@
     <h2 id="model">3. Model</h2>
     <p>A feedforward multilayer perceptron (MLP) in PyTorch, shared by robot and human models. The input width D (444, 544 or 644) comes from the saved encoding configuration. The final trained models have three hidden layers (D-512-256-128-3):</p>
     <p><code>Linear(D, 512) &rarr; ReLU &rarr; Linear(512, 256) &rarr; ReLU &rarr; Linear(256, 128) &rarr; ReLU &rarr; Linear(128, 3)</code></p>
-    <p>The 2-seat robot model (444 inputs) has <strong>392,451</strong> trainable parameters, including biases. The 10-seat human model (644 inputs) has <strong>494,851</strong>.</p>
+    <p>The 2-seat robot model (444 inputs) has 392,451 trainable parameters, including biases. The 10-seat human model (644 inputs) has 494,851.</p>
     <p>CLI defaults: <code>--hidden-dims</code> defaults to two hidden layers, 256 and 128. That gives 147,203 parameters with 2 seats, 172,803 with 6 and 198,403 with 10.</p>
     <p>The betting history is flattened into the input. There is no recurrent state, attention, card embedding, dropout, batch normalization or bet-size prediction head.</p>
     <pre><code># Final human model, ten seats (D = 644)
@@ -297,7 +297,7 @@
       <dt>Early stopping</dt><dd>after <span data-src="robot:training.patience" data-fmt="raw">5</span> consecutive epochs without improvement in validation loss</dd>
       <dt>Seed</dt><dd><span data-src="robot:training.seed" data-fmt="raw">42</span></dd>
       <dt>Snapshots</dt><dd>every <span data-src="robot:training.save_every" data-fmt="raw">5</span> epochs</dd>
-      <dt>Model selection</dt><dd>the checkpoint with the lowest <strong>validation loss</strong> (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
+      <dt>Model selection</dt><dd>the checkpoint with the lowest validation loss (not accuracy) is saved as <code>best.pt</code> and evaluated once on the test split</dd>
       <dt>Not used</dt><dd>learning-rate scheduler, weight decay, class weighting, resampling</dd>
     </dl>
     <h3 id="defaults">CLI defaults</h3>
@@ -322,7 +322,7 @@
   --device cuda --batch-size 512 --num-workers 2 --epochs 20</code></pre>
 
     <h3 id="cache">Prepared caches</h3>
-    <p>For large corpora, <code>src/build_dataset.py</code> prepares a disk-backed cache once: compressed tensor shards, a SQLite index and a <code>manifest.json</code>. Training streams batches from it, then a checkpoint can be loaded for terminal play or automated games. The small raw-input commands still work.</p>
+    <p>For large corpora, <code>src/build_dataset.py</code> prepares a disk-backed cache once: compressed tensor shards, a SQLite index and a <code>manifest.json</code>. Training streams batches from it, and the resulting checkpoint can be loaded for terminal play or automated games. The small raw-input commands still work.</p>
     <p>With <code>--cache</code>, the encoder layout and the splits come from the cache. <code>--num-workers</code> defaults to 0 and works only with <code>--cache</code>. Cache preparation can group hands by file or by ACPC run before splitting (<a href="data.html#splits">split rules</a>).</p>
     <ul>
       <li>Raw-input training: <code>TensorDataset</code> and <code>DataLoader</code>, rows shuffled by a seeded generator.</li>
@@ -377,7 +377,6 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>

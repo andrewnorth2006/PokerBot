@@ -55,7 +55,7 @@
 
   <section aria-labelledby="glance">
     <h2 id="glance">Full runs at a glance</h2>
-    <p>Every number and chart here comes from the runs' <code>report.json</code> files (see <a href="#sources">Sources</a>).</p>
+    <p>Every number and chart here comes from the runs' <code>report.json</code> files.</p>
     <ul class="run-nav small">
       <li><a href="#robot-full">Full robot run</a></li>
       <li><a href="#human-full">Full human run</a></li>
@@ -146,7 +146,7 @@
 
   <section aria-labelledby="checks">
     <h2 id="checks">Implementation checks</h2>
-    <p>82 automated tests in the documented verification cover, among others:</p>
+    <p>The 82 automated tests in the documented verification cover, among other things:</p>
     <ul>
       <li>learning on separable labels,</li>
       <li>illegal-action masking and its gradients,</li>
@@ -202,7 +202,7 @@
     <ul>
       <li>Evaluate the models in full games against simple strategies, other bots and humans, measured in big blinds won.</li>
       <li>Train on human hand histories with all hole cards known, to get fold examples, so the human model can learn and be evaluated on folding.</li>
-      <li>Add a bet-size prediction head; the model predicts only the action class.</li>
+      <li>Add a bet-size prediction head, since the model predicts only the action class.</li>
       <li>Cover hand histories beyond showdown hands.</li>
     </ul>
   </section>
@@ -222,7 +222,7 @@
 
   <section id="verification" class="run-section" aria-labelledby="run">
     <h2 id="run">Historical human verification run</h2>
-    <p>A 3-epoch CPU run on a small human sample on November 25, 2026, checking the pipeline end to end. Neither full run uses it (source under <a href="#sources">Sources</a>).</p>
+    <p>A 3-epoch CPU run on a small human sample on November 25, 2026, to check the pipeline end to end. Neither full run uses it.</p>
     <div class="grid-2">
     <div class="table-wrap" role="region" aria-labelledby="run-caption" tabindex="0">
       <table>
@@ -250,25 +250,12 @@
     </div>
     <p class="small muted">Its artifacts were saved locally and ignored by Git, so these numbers cannot currently be re-derived from the repository alone.</p>
   </section>
-
-
-  <section aria-labelledby="sources">
-    <h2 id="sources">Sources</h2>
-    <ul>
-      <li>Full robot run: <code>data/training/robot-full-20261201-110818/report.json</code> and <code>results.txt</code> (commit <code>4db10bf</code>); chart sheet in <code>plots/</code> (commit <code>c6e7182</code>). Site data: <a href="data/robot-full-results.json">data/robot-full-results.json</a>.</li>
-      <li>Full human run: <code>data/training/human-full-20261202-120412/report.json</code>, <code>results.txt</code> and <code>plots/</code> (commit <code>45e9131</code>). Site data: <a href="data/human-full-results.json">data/human-full-results.json</a>.</li>
-      <li>Robot pilot: <code>data/training/robot-pilot/report.json</code> (commit <code>8789da5</code>). Site data: <a href="data/pilot-results.json">data/pilot-results.json</a>.</li>
-      <li>Historical verification run and the comparability notes: <code>DEEP_LEARNING_IMPLEMENTATION.md</code>, section 11, and the repository <code>README.md</code>.</li>
-    </ul>
-    <p class="small muted"><code>website/dev/build-full-results-data.mjs</code> and <code>build-results-data.mjs</code> copy values without rounding; <code>website/dev/results-check.mjs</code> checks them.</p>
-  </section>
 </div>
   </main>
 
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>

@@ -43,7 +43,7 @@
       </div>
       <div class="page-head-aside">
   <div class="callout">
-    <p class="callout-title">Key limitation: early folds are underrepresented</p>
+    <p class="callout-title">Main limitation: early folds are underrepresented</p>
     <p>Only decisions with known hole cards qualify (showdown or revealed-card hands), so the data underrepresents early folders.</p>
     <p>The full HandHQ human run (and the earlier verification run) has <strong>zero fold labels in every split</strong>. The robot data has folds, because both players' holdings are known.</p>
   </div>
@@ -53,10 +53,10 @@
 
   <section aria-labelledby="source">
     <h2 id="source">Source</h2>
-    <p>The <a href="https://github.com/uoftcprg/phh-dataset" rel="noopener">Poker Hand History (PHH) dataset</a> ("A dataset of poker hand histories") from the University of Toronto Computer Poker Student Research Group.</p>
+    <p>We use the <a href="https://github.com/uoftcprg/phh-dataset" rel="noopener">Poker Hand History (PHH) dataset</a> ("A dataset of poker hand histories") from the University of Toronto Computer Poker Student Research Group.</p>
     <p>The parser reads raw <code>.phh</code> and <code>.phhs</code> files (with the numbered TOML sections of <code>.phhs</code> collections) and optional prepared <code>.jsonl</code> hands.</p>
     <dl class="fact-grid">
-      <div><dt>In the repo</dt><dd><code>real_data/phh-dataset</code>, pinned to commit <code>e47fbd5816372360bade4de5d712346fe1bb70f6</code></dd></div>
+      <div><dt>In the repo</dt><dd><code>real_data/phh-dataset</code></dd></div>
       <div><dt>Training path</dt><dd><code>real_data/phh-dataset/data/human_hands</code> (human hands)</dd></div>
       <div><dt>Test fixtures</dt><dd>Bundled Pluribus hand files test the pipeline. Their moves are not training labels.</dd></div>
       <div><dt>Full human run</dt><dd>HandHQ hand histories, <code>standard</code> profile: <span data-src="human:dataset.source_file_count" data-fmt="int">21,633</span> source files (<span data-src="human:dataset.skipped_file_count" data-fmt="int">149</span> skipped). See <a href="#size">dataset size</a>.</dd></div>
@@ -98,7 +98,7 @@
 
   <section aria-labelledby="size">
     <h2 id="size">Dataset size</h2>
-    <p>From each full run's <code>report.json</code>, which records the split membership fixed by the prepared cache. Hands with no eligible decision are in no split. Each chart plots the table beside it.</p>
+    <p>These counts come from each full run's <code>report.json</code>, which records the split membership fixed by the prepared cache. Hands with no eligible decision are in no split.</p>
     <h3 id="size-robot">Full robot run (heads-up)</h3>
     <p class="small muted">Profile <code>robot-headsup</code>, grouped by ACPC run. <span data-src="robot:dataset.deduplication.input_hands" data-fmt="int">171,540,000</span> input hands, <span data-src="robot:dataset.deduplication.duplicate_count" data-fmt="int">14,284,628</span> duplicates removed, <span data-src="robot:dataset.deduplication.unique_hands" data-fmt="int">157,255,372</span> unique hands, all of which supply examples. Source: <code>data/training/robot-full-20261201-110818/report.json</code>.</p>
     <div class="auto-grid">
@@ -191,7 +191,6 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>
