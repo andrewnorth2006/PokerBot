@@ -97,15 +97,15 @@
     <div>
   <p>At each decision, the model sees what one player can see: their hole cards, the board, stacks, the pot, seat positions and the betting so far. It outputs a probability for each legal action:</p>
   <ul>
-    <li><strong>fold</strong></li>
-    <li><strong>check / call</strong></li>
-    <li><strong>bet / raise</strong></li>
+    <li>fold</li>
+    <li>check / call</li>
+    <li>bet / raise</li>
   </ul>
-  <p>The target is the action the player took: 3-class classification, also called imitation learning or behavior cloning.</p>
+  <p>The label is the action the player actually took. This is 3-class classification, also called imitation learning or behavior cloning.</p>
     </div>
   <div class="callout">
     <p class="callout-title">What this model is not</p>
-    <p>It is not a reward-maximizing or game-theoretic (equilibrium) agent: no self-play, no regret minimization, no reward signal from winnings. It imitates recorded human or robot decisions.</p>
+    <p>It is not trained to win chips or to find a game-theoretic equilibrium strategy. It uses no self-play, no regret minimization and no reward from winnings. It only imitates recorded human or robot decisions.</p>
   </div>
   </div>
 </section>
@@ -262,7 +262,7 @@
       <div class="pipe-panel" role="tabpanel" id="pipe-panel-5" aria-labelledby="pipe-tab-5" tabindex="0" hidden>
         <p class="pipe-panel-step">Stage 5 of 7</p>
         <h3>Multilayer perceptron</h3>
-        <p>The final models have three hidden layers: Linear(D, 512), ReLU, Linear(512, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3). D is 444 for the 2-seat robot model and 644 for the 10-seat human model. That gives 392,451 and 494,851 trainable parameters, including biases. No recurrent state, attention, dropout or batch normalization.</p>
+        <p>The final models have three hidden layers: Linear(D, 512), ReLU, Linear(512, 256), ReLU, Linear(256, 128), ReLU, Linear(128, 3). D is 444 for the 2-seat robot model and 644 for the 10-seat human model. That gives 392,451 and 494,851 trainable parameters, including biases. There is no recurrent state, attention, dropout or batch normalization.</p>
         <p>CLI defaults: two hidden layers (256, 128), which give 147,203, 172,803 or 198,403 parameters with 2, 6 or 10 seats.</p>
         <p><a class="arrow-link" href="methodology.html#mlp-demo">See the network and masking demo</a></p>
       </div>
@@ -299,12 +299,12 @@
 
 <section class="container" aria-labelledby="history">
   <h2 id="history">How the approach changed</h2>
-  <p>The team's October 18, 2026 project brief planned a counterfactual regret minimization (CFR) and self-play style approach. The implementation switched to supervised imitation of recorded actions. The brief is kept as <code>docs/HISTORICAL_DESIGN.md</code>.</p>
+  <p>The team's October 18, 2026 project brief planned an approach based on counterfactual regret minimization (CFR) and self-play. The final code uses supervised imitation of recorded actions instead. The brief is kept as <code>docs/HISTORICAL_DESIGN.md</code>.</p>
 </section>
 
 <section class="container" aria-labelledby="related">
   <h2 id="related">Related work</h2>
-  <p>The closest published system is Pluribus [1], which plays six-player no-limit Texas hold'em and was shown to beat elite human professionals. It learned a blueprint strategy by playing against copies of itself and then used real-time search. This project trains a supervised network to predict the action recorded in a hand history [2], with no self-play and no search. Its accuracy measures agreement with recorded actions and is not a measure of poker strength.</p>
+  <p>The closest published system is Pluribus [1], which plays six-player no-limit Texas hold'em and was shown to beat elite human professionals. It learned a blueprint strategy by playing against copies of itself and then used real-time search. This project trains a supervised network to predict the action recorded in a hand history [2], with no self-play and no search. Its accuracy measures agreement with recorded actions, not poker strength.</p>
   <h3>References</h3>
   <ol class="small">
     <li>N. Brown and T. Sandholm, "Superhuman AI for multiplayer poker," <i>Science</i>, vol. 365, no. 6456, pp. 885-890, 2019. <a href="https://doi.org/10.1126/science.aay2400" rel="noopener">doi:10.1126/science.aay2400</a></li>
@@ -328,7 +328,6 @@
   <footer class="site-footer">
     <div class="container--wide">
       <p>STAT 3654, Virginia Tech, Fall 2026. Team 1.</p>
-      <p>Status: full training runs and the always-check/call baseline are complete. Play evaluation is future work.</p>
     </div>
   </footer>
 </body>
